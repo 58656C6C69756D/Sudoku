@@ -1,12 +1,10 @@
 name: Android app
 
 # Builds an APK that installs straight onto an Android phone.
-# Pull requests only check that it builds. Changes that reach main are published as a GitHub release.
+# It runs only when someone creates a tag, and adds the APK to that tag's release.
 on:
-  pull_request:
   push:
-    branches: [main]
-    paths-ignore: ['**.md']
+    tags: ['**']
 
 permissions:
   contents: write
@@ -50,19 +48,16 @@ jobs:
 
       - run: cp android/app/build/outputs/apk/release/app-release.apk sudoku.apk
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: sudoku-apk
-          path: sudoku.apk
-          retention-days: 14
-
+      # Creating the tag on GitHub's Releases page also creates the release, so it may already exist.
       - name: Publish the release
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(jq -r .expo.version app.json)"
-          gh release create "v$version-build.$GITHUB_RUN_NUMBER" sudoku.apk \
-            --target "$GITHUB_SHA" \
-            --title "Sudoku $version (build $GITHUB_RUN_NUMBER)" \
-            --notes "Download sudoku.apk on an Android phone and open it to install."
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" sudoku.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" sudoku.apk \
+              --verify-tag \
+              --title "Sudoku $GITHUB_REF_NAME" \
+              --notes "Download sudoku.apk on an Android phone and open it to install."
+          fi
