@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "com.xellium.sudoku",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0A6E53",
         "foregroundImage": "./assets/android-icon-foreground.png",
