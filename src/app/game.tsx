@@ -72,9 +72,10 @@ export default function GameScreen() {
   }, [running, play]);
 
   // Leaving the app pauses the game, so the clock never runs while the board is out of sight.
+  // On an iPhone, the app switcher and calls only make the app inactive.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'background') setPaused(true);
+      if (status === 'background' || status === 'inactive') setPaused(true);
     });
     return () => subscription.remove();
   }, []);
