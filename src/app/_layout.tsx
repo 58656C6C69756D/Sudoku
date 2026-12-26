@@ -57,6 +57,7 @@ function Screens() {
               <Stack.Screen name="overview" options={{ title: 'Overview' }} />
               <Stack.Screen name="daily" options={{ title: 'Daily puzzle' }} />
               <Stack.Screen name="game" options={{ title: '' }} />
+              <Stack.Screen name="statistics" options={{ title: 'Statistics' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
             </Stack>
           </SafeAreaProvider>

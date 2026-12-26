@@ -1,7 +1,8 @@
-import { DailyDifficulty, DailyResults, DateKey, HINT_COST, MAX_ERRORS, medalForErrors } from '../game/daily';
+import { DailyDifficulty, DailyResults, DateKey, HEARTS, HINT_COST, medalForErrors } from '../game/daily';
 import { DIFFICULTIES, Difficulty, Puzzle } from '../game/puzzles';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 import type { ColorName } from '../theme';
+import type { Solve } from './history';
 
 /** A daily puzzle's id is its date. Other games get one that isn't a date. */
 export type GameId = string;
@@ -59,6 +60,8 @@ export type AppState = {
   games: Record<GameId, Game>;
   daily: DailyResults;
   stats: Stats;
+  /** Every solved puzzle with a rating, oldest first, for the statistics screen. */
+  history: Solve[];
   settings: Settings;
 };
 
@@ -75,6 +78,7 @@ export type Action =
   | { type: 'restore'; state: AppState }
   | { type: 'startClassic'; id: GameId; difficulty: Difficulty; puzzle: Puzzle; replaces?: GameId }
   | { type: 'retryClassic'; id: GameId }
+  | { type: 'removeClassic'; id: GameId }
   | { type: 'startDaily'; date: DateKey; difficulty: DailyDifficulty; puzzle: Puzzle }
   | { type: 'play'; id: GameId; move: Move; today: DateKey }
   | { type: 'changeSettings'; settings: Partial<Settings> }
@@ -87,6 +91,7 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
+  history: [],
   settings: {
     vibration: 2,
     theme: 'system',
@@ -189,7 +194,10 @@ function undo(game: Game): Game {
   return { ...game, values, notes, history: game.history.slice(0, -1), selected: last[0].cell };
 }
 
-export const canTakeHint = (game: Game) => MAX_ERRORS - game.tryErrors >= HINT_COST;
+export const heartsLeft = (game: Game) => Math.max(0, HEARTS - game.tryErrors);
+
+/** A hint can't take the last heart, because that would end the game. */
+export const canTakeHint = (game: Game) => heartsLeft(game) > HINT_COST;
 
 /** The selected cell if it still needs its digit, or else the cell with the fewest digits to choose from. */
 function cellForHint({ selected, values, solution }: Game): number | null {
@@ -232,13 +240,21 @@ function applyMove(game: Game, move: Move): Game {
 }
 
 function statusOf(game: Game): Game['status'] {
-  if (game.tryErrors > MAX_ERRORS) return 'failed';
+  if (!heartsLeft(game)) return 'failed';
   return game.values.every((value, cell) => value === game.solution[cell]) ? 'solved' : 'playing';
 }
 
+/** Adds a solved puzzle to the history. Games from before 0.5.0 have no rating to list them by. */
+function remember(history: Solve[], game: Game, today: DateKey): Solve[] {
+  const { rating, date, seconds, hints, tries } = game;
+  if (rating === undefined) return history;
+  return [...history, { rating, day: today, seconds, hearts: heartsLeft(game), hints, tries, daily: date !== null }];
+}
+
 /** Ends a game and records it: a medal for a daily puzzle, or statistics for a classic game. */
-function finish(state: AppState, id: GameId, finished: Game, today: DateKey): AppState {
+function finish(before: AppState, id: GameId, finished: Game, today: DateKey): AppState {
   const { date, difficulty, errors, hints, seconds, tries, status } = finished;
+  const state = status === 'solved' ? { ...before, history: remember(before.history, finished, today) } : before;
   const games = { ...state.games, [id]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
@@ -275,6 +291,12 @@ function retryClassic(state: AppState, id: GameId): AppState {
   return { ...state, games: { ...state.games, [id]: game } };
 }
 
+/** Removes a game that the player doesn't want to continue. It counts for nothing. */
+function removeClassic(state: AppState, id: GameId): AppState {
+  const { [id]: removed, ...games } = state.games;
+  return removed?.date === null ? { ...state, games } : state;
+}
+
 /** Starts a day's puzzle, or starts it over after it failed. Mistakes, hints and time from failed tries still count. */
 function startDaily(state: AppState, date: DateKey, difficulty: DailyDifficulty, puzzle: Puzzle): AppState {
   const { [date]: previous, ...daily } = state.daily;
@@ -306,6 +328,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return startClassic(state, action);
     case 'retryClassic':
       return retryClassic(state, action.id);
+    case 'removeClassic':
+      return removeClassic(state, action.id);
     case 'startDaily':
       return startDaily(state, action.date, action.difficulty, action.puzzle);
     case 'play':
@@ -313,6 +337,6 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'changeSettings':
       return { ...state, settings: { ...state.settings, ...action.settings } };
     case 'resetStats':
-      return { ...state, stats: emptyStats() };
+      return { ...state, stats: emptyStats(), history: [] };
   }
 }

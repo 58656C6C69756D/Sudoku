@@ -7,12 +7,13 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - A daily puzzle with medals, a calendar and an animated streak.
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
 - Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
-- Up to three games saved to continue, plus the daily puzzles.
+- Statistics for any range of ratings: average time, best time, hearts, and a list of every puzzle you solved.
+- Up to three games saved to continue, plus the daily puzzles. You can remove the ones you don't want to finish.
 - A light or dark theme, which follows the phone unless you choose one, in six colors.
-- Three hearts in every game. A mistake takes one and a hint takes two. A mistake without any hearts left ends the game, but you can try it again.
+- Three hearts in every game. A mistake takes one and a hint takes two. Losing the last one ends the game, but you can try it again.
 - Puzzles draw themselves when they start, and lost hearts turn to dust. Animations are skipped if the phone is set to reduce motion.
 - A banner when a new version is out. On Android, the app downloads and installs it. The settings show the installed version and can turn the banner off.
-- Hints, if you turn them on in the settings.
+- Hints, if you turn them on in the settings. They need all three hearts, because a hint can't take the last one.
 
 ## The daily puzzle
 
@@ -117,6 +118,12 @@ The puzzles come from the public domain [Sudoku Exchange puzzle bank](https://gi
 | Custom | 1.5 to 9.3, one rating of your choice | Any | From single digits to long chains that branch |
 
 The bank has very few puzzles for some ratings, such as 2 for 6.1 and 1 for 9.3, so those come back sooner. Custom games set no best time.
+
+## How the statistics work
+
+The statistics go by a puzzle's rating instead of its level, so daily, custom and other games share one scale. The range slider goes from 1.5 to the hardest puzzle you solved, and at least to 4.2. A time with hints counts for the average but not as the best. The hearts are the ones left when the puzzle was solved, from 1 to 3.
+
+Every puzzle solved since 0.6.0 is listed. Earlier versions didn't save them one by one. "Reset statistics" in the settings clears the list too.
 
 Each time a puzzle is used, the app swaps its digits, rows and columns, so it looks new but stays as hard. The daily puzzle goes through a level's 10,000 puzzles day by day, so it takes 27 years for one to come back.
 

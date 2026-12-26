@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FlipInEasyY } from 'react-native-reanimated';
 
-import { DailyDifficulty, MAX_ERRORS, Medal as MedalType, medalForErrors } from '../game/daily';
-import type { Game } from '../state/reducer';
+import { DailyDifficulty, HEARTS, Medal as MedalType, medalForErrors } from '../game/daily';
+import { Game, heartsLeft } from '../state/reducer';
 import { Heart, HEART_SIZE } from './Heart';
 import { HeartLoss, MISTAKE_HIT } from './HeartDust';
 import { Medal } from './Medal';
@@ -17,8 +17,6 @@ const HEART_GAP = 3;
 /** How far the middle of a heart is from the left. */
 export const heartOffset = (game: Game, place: number) =>
   (game.date === null ? 0 : MEDAL_SIZE + MEDAL_GAP) + place * (HEART_SIZE + HEART_GAP) + HEART_SIZE / 2;
-
-const heartsLeft = (game: Game) => Math.max(0, MAX_ERRORS - game.tryErrors);
 
 /** The latest move that took hearts, so that it can be shown, or null. */
 export function useHeartLoss(game: Game | undefined): HeartLoss | null {
@@ -40,7 +38,7 @@ export function useHeartLoss(game: Game | undefined): HeartLoss | null {
   return loss;
 }
 
-/** A heart for each mistake that's left. The daily puzzle also shows the medal it would earn if it were solved now. */
+/** The hearts that are left, and the lost ones as outlines. The daily puzzle also shows the medal it would earn if it were solved now. */
 export function Hearts({ game }: { game: Game }) {
   const left = heartsLeft(game);
   /** Only the daily puzzle has medals, and it takes only the daily levels. */
@@ -56,7 +54,7 @@ export function Hearts({ game }: { game: Game }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${medal ? `${NAMES[medal]} medal so far, ` : ''}${left} of ${MAX_ERRORS} hearts left`}
+      accessibilityLabel={`${medal ? `${NAMES[medal]} medal so far, ` : ''}${left} of ${HEARTS} hearts left`}
       style={styles.row}>
       {shown.medal ? (
         <Animated.View key={shown.medal} entering={shown.changes ? FlipInEasyY.duration(450) : undefined}>
@@ -64,7 +62,7 @@ export function Hearts({ game }: { game: Game }) {
         </Animated.View>
       ) : null}
       <View style={styles.hearts}>
-        {Array.from({ length: MAX_ERRORS }, (_, i) => (
+        {Array.from({ length: HEARTS }, (_, i) => (
           <Heart key={i} full={i < left} />
         ))}
       </View>

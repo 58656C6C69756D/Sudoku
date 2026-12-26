@@ -1,4 +1,4 @@
-import { DailyResult, HINT_COST } from './game/daily';
+import { addDays, DailyResult, DateKey, fromDateKey, HINT_COST } from './game/daily';
 import type { Difficulty } from './game/puzzles';
 
 export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
@@ -47,6 +47,14 @@ export const countDays = (days: number) => (days === 1 ? '1 day' : `${days} days
 /** "Saturday, December 26" */
 export const formatDay = (date: Date) =>
   date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** "Today", "Yesterday", "Dec 24", or "Dec 24, 2025" in another year. */
+export function formatRecentDay(day: DateKey, today: DateKey): string {
+  if (day === today) return 'Today';
+  if (day === addDays(today, -1)) return 'Yesterday';
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
+  return fromDateKey(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year });
+}
 
 /** "December 2026" */
 export const formatMonth = (date: Date) =>
