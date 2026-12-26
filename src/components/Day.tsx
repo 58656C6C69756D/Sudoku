@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { addDays, DailyResult, DateKey, fromDateKey } from '../game/daily';
+import { addDays, DailyResult, DateKey, fromDateKey, medalOf } from '../game/daily';
 import { DIFFICULTY_NAMES, formatDay } from '../format';
 import { useTheme } from '../theme';
 import { Medal } from './Medal';
@@ -37,7 +37,11 @@ export function Day({ day, today, result, streak = [], selected = false, height 
   const inStreak = streak.includes(day);
   const joinsLeft = streak.includes(addDays(day, -1));
   const joinsRight = streak.includes(addDays(day, 1));
-  const status = result ? `${DIFFICULTY_NAMES[result.difficulty]}, ${MEDAL_NAMES[result.medal]}` : future ? 'not open yet' : isToday ? 'today' : 'not played';
+  const medal = medalOf(result);
+  let status = 'not played';
+  if (result) status = `${DIFFICULTY_NAMES[result.difficulty]}, ${medal ? MEDAL_NAMES[medal] : 'not solved'}`;
+  else if (future) status = 'not open yet';
+  else if (isToday) status = 'today';
 
   return (
     <Pressable
@@ -58,10 +62,10 @@ export function Day({ day, today, result, streak = [], selected = false, height 
           ]}
         />
       ) : null}
-      {result ? (
+      {result && medal ? (
         // A browser draws an SVG under the band unless it's in a view.
         <View>
-          <Medal medal={result.medal} difficulty={result.difficulty} size={mark} />
+          <Medal medal={medal} difficulty={result.difficulty} size={mark} />
         </View>
       ) : (
         <View

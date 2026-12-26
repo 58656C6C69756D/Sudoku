@@ -3,12 +3,13 @@ import { Puzzle, takePuzzle } from './puzzles';
 /** A calendar day in the phone's own time zone, written as "2026-12-31" so that days sort as text. */
 export type DateKey = string;
 
-export type Medal = 'gold' | 'silver' | 'bronze' | 'iron' | 'failed';
-export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'iron', 'failed'];
+export type Medal = 'gold' | 'silver' | 'bronze' | 'iron';
+export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'iron'];
 
 /** Mistakes and time add up over all of the day's tries. */
 export type DailyResult = {
-  medal: Medal;
+  /** A puzzle that failed has no medal, but its mistakes and time still count in a retry. */
+  medal: Medal | 'failed';
   /** Hearts lost: one for each mistake and two for each hint. */
   errors: number;
   /** Missing if there were none. */
@@ -67,15 +68,19 @@ export function dailyPuzzle(key: DateKey, difficulty: DailyDifficulty): Puzzle {
 /** How many hearts a hint takes. */
 export const HINT_COST = 2;
 
-/** The medal for a solved puzzle, from the hearts lost in all tries. */
+/** The medal for a solved puzzle, from the hearts lost in all tries. A failed try loses every heart, so a retry is always iron. */
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';
-  return errors <= HEARTS ? 'bronze' : 'iron';
+  return errors < HEARTS ? 'bronze' : 'iron';
 }
 
+/** The medal a day earned, or null if its puzzle isn't solved. */
+export const medalOf = (result: DailyResult | undefined): Medal | null =>
+  result === undefined || result.medal === 'failed' ? null : result.medal;
+
 const countsForStreak = (result: DailyResult | undefined) =>
-  result !== undefined && result.onTime && result.medal !== 'failed';
+  result !== undefined && result.onTime && medalOf(result) !== null;
 
 /**
  * The days solved in a row up to today, latest first. Until today's puzzle is solved, the streak

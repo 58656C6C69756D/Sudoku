@@ -6,8 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { Calendar } from '../components/Calendar';
 import { Flame } from '../components/Flame';
+import { IconButton } from '../components/IconButton';
 import { useLevelLooks } from '../components/levels';
 import { Medal } from '../components/Medal';
+import { MedalMeanings } from '../components/MedalMeanings';
 import { countMistakes, describeSolve, DIFFICULTY_NAMES, formatDay, formatTime } from '../format';
 import {
   DAILY_DIFFICULTIES,
@@ -15,10 +17,11 @@ import {
   DateKey,
   fromDateKey,
   dailyPuzzle,
+  medalOf,
   streakDays,
 } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
-import { isInProgress, resultsToShow } from '../state/reducer';
+import { isInProgress } from '../state/reducer';
 import { useTheme } from '../theme';
 
 const openOverview = () => router.push('/overview');
@@ -44,7 +47,7 @@ export default function DailyScreen() {
         month={month}
         today={today}
         selected={selected}
-        results={resultsToShow(state, today)}
+        results={state.daily}
         streak={streak}
         onSelect={(day) => setPicked(day === today ? null : day)}
         onChangeMonth={setMonth}>
@@ -60,11 +63,12 @@ function DayPanel({ day }: { day: DateKey }) {
   const theme = useTheme();
   const { state, dispatch, today } = useAppState();
   const [level, setLevel] = useState<DailyDifficulty>('hard');
+  const [explaining, setExplaining] = useState(false);
   const isToday = day === today;
-  const result = resultsToShow(state, today)[day];
+  const result = state.daily[day];
   const game = state.games[day];
   const playing = isInProgress(game);
-  const solved = result !== undefined && result.medal !== 'failed';
+  const medal = medalOf(result);
   const failed = !playing && result?.medal === 'failed';
   const choosing = !result && !playing;
 
@@ -80,8 +84,8 @@ function DayPanel({ day }: { day: DateKey }) {
   if (playing) {
     detail = `${DIFFICULTY_NAMES[game.difficulty]}. ${formatTime(game.seconds)} played, ${countMistakes(game)}`;
   } else if (failed) {
-    detail = `${DIFFICULTY_NAMES[result.difficulty]}, ${countMistakes(result)}. Lost hearts still count if you try again.`;
-  } else if (solved) {
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}, ${countMistakes(result)}. Try again for an iron medal.`;
+  } else if (result) {
     detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result)}`;
     if (!result.onTime) detail += '. Solved late, so not part of a streak.';
   } else if (isToday) detail = 'Solve it before midnight for your streak.';
@@ -95,16 +99,24 @@ function DayPanel({ day }: { day: DateKey }) {
   return (
     <View style={[styles.panel, { backgroundColor: theme.surface }]}>
       <View style={[styles.top, !choosing && styles.fill]}>
-        {result ? <Medal medal={result.medal} difficulty={result.difficulty} size={88} ribbon /> : null}
+        {result && medal ? <Medal medal={medal} difficulty={result.difficulty} size={88} ribbon /> : null}
         <View style={styles.text}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>
             {isToday ? 'Today' : formatDay(fromDateKey(day))}
           </Text>
           <Text style={[styles.detail, { color: theme.muted }]}>{detail}</Text>
         </View>
+        <View style={styles.help}>
+          <IconButton icon="help-circle" label="What the medals mean" onPress={() => setExplaining(true)} />
+        </View>
       </View>
       {choosing ? <LevelChoice level={level} onChange={setLevel} /> : null}
       {action ? <Button label={action} onPress={play} /> : null}
+      <MedalMeanings
+        visible={explaining}
+        difficulty={result?.difficulty ?? (playing ? (game.difficulty as DailyDifficulty) : level)}
+        onClose={() => setExplaining(false)}
+      />
     </View>
   );
 }
@@ -156,6 +168,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   fill: { flex: 1 },
   text: { flex: 1 },
+  /** Its icon lines up with the edge of the panel's content. */
+  help: { alignSelf: 'flex-start', margin: -11, marginLeft: -8 },
   title: { fontSize: 20, fontWeight: '700' },
   detail: { fontSize: 14, lineHeight: 20, marginTop: 2 },
   levels: { flexDirection: 'row', gap: 4 },

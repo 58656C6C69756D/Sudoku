@@ -14,9 +14,9 @@ import { IconButton } from '../components/IconButton';
 import { LevelPicture } from '../components/LevelPicture';
 import { useLevelLooks } from '../components/levels';
 import { countDays, describeSolve, DIFFICULTY_NAMES, formatTime, nameGame } from '../format';
-import { addDays, streakDays } from '../game/daily';
+import { addDays, medalOf, streakDays } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
-import { classicGames, Game, GameId, isInProgress, resultsToShow } from '../state/reducer';
+import { classicGames, Game, GameId, isInProgress } from '../state/reducer';
 import { useTheme } from '../theme';
 
 export default function HomeScreen() {
@@ -114,9 +114,9 @@ function DailyCard() {
   const { state, today } = useAppState();
   const [height, setHeight] = useState(0);
   const game = state.games[today];
-  const results = resultsToShow(state, today);
+  const results = state.daily;
   const result = results[today];
-  const lit = result !== undefined && result.medal !== 'failed';
+  const lit = medalOf(result) !== null;
   const days = streakDays(state.daily, today);
   const streak = days.length;
   const lastWeek = [-6, -5, -4, -3, -2, -1, 0].map((by) => addDays(today, by));

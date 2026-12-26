@@ -8,7 +8,7 @@ import { Heart, HEART_SIZE } from './Heart';
 import { HeartLoss, MISTAKE_HIT } from './HeartDust';
 import { Medal } from './Medal';
 
-const NAMES: Record<MedalType, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', iron: 'Iron', failed: 'No' };
+const NAMES: Record<MedalType, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', iron: 'Iron' };
 
 const MEDAL_SIZE = 32;
 const MEDAL_GAP = 8;
@@ -43,6 +43,8 @@ export function Hearts({ game }: { game: Game }) {
   const left = heartsLeft(game);
   /** Only the daily puzzle has medals, and it takes only the daily levels. */
   const medal = game.date === null ? null : medalForErrors(game.errors);
+  /** A lost game has no medal, but the hearts stay in place because the dust starts from them. */
+  const lost = game.status === 'failed';
   /** The medal changes when the dust reaches the heart. */
   const [shown, setShown] = useState({ medal, changes: 0 });
   useEffect(() => {
@@ -54,12 +56,14 @@ export function Hearts({ game }: { game: Game }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${medal ? `${NAMES[medal]} medal so far, ` : ''}${left} of ${HEARTS} hearts left`}
+      accessibilityLabel={`${medal && !lost ? `${NAMES[medal]} medal so far, ` : ''}${left} of ${HEARTS} hearts left`}
       style={styles.row}>
       {shown.medal ? (
-        <Animated.View key={shown.medal} entering={shown.changes ? FlipInEasyY.duration(450) : undefined}>
-          <Medal medal={shown.medal} difficulty={game.difficulty as DailyDifficulty} size={MEDAL_SIZE} />
-        </Animated.View>
+        <View style={{ opacity: lost ? 0 : 1 }}>
+          <Animated.View key={shown.medal} entering={shown.changes ? FlipInEasyY.duration(450) : undefined}>
+            <Medal medal={shown.medal} difficulty={game.difficulty as DailyDifficulty} size={MEDAL_SIZE} />
+          </Animated.View>
+        </View>
       ) : null}
       <View style={styles.hearts}>
         {Array.from({ length: HEARTS }, (_, i) => (

@@ -13,7 +13,7 @@ export function Medal({ medal, difficulty, size, ribbon = false }: Props) {
   const color = difficulty === 'master' ? '#D2394F' : looks[difficulty].background;
   const ribbonColor = ribbon ? color : undefined;
   const xml = useMemo(() => medalSvg(medal, difficulty, ribbonColor), [medal, difficulty, ribbonColor]);
-  const height = ribbon && medal !== 'failed' ? (size * 82) / 64 : size;
+  const height = ribbon ? (size * 82) / 64 : size;
   return (
     <SvgXml
       xml={xml}

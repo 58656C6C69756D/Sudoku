@@ -6,7 +6,6 @@ import { MedalCollection } from '../components/MedalCollection';
 import { countDays } from '../format';
 import { bestStreak, streakDays } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
-import { resultsToShow } from '../state/reducer';
 import { useTheme } from '../theme';
 
 /** Streaks and medals from the daily puzzles. */
@@ -25,7 +24,7 @@ export default function OverviewScreen() {
         <Figure value={countDays(streak.length)} label="Current streak" />
         <Figure value={countDays(bestStreak(state.daily))} label="Best streak" />
       </View>
-      <MedalCollection results={resultsToShow(state, today)} />
+      <MedalCollection results={state.daily} />
     </ScrollView>
   );
 }

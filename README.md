@@ -17,17 +17,16 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. If you run out of hearts, you can start the same puzzle again. Lost hearts and time from every try count.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. If you run out of hearts, you can start the same puzzle again. A retry always earns iron, and the time from every try counts.
 
 | Medal | Result |
 | --- | --- |
-| Gold star | Solved with no hearts lost |
-| Silver sparkle | Solved with 1 heart lost |
-| Bronze check | Solved with 2 or 3 hearts lost |
-| Iron ring | Solved with 4 or more hearts lost, which takes at least one retry |
-| Broken in two | Failed, or started on an earlier day and not solved yet |
+| Gold star | Solved with 3 hearts left |
+| Silver sparkle | Solved with 2 hearts left |
+| Bronze check | Solved with 1 heart left |
+| Iron ring | Solved after a retry |
 
-The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
+The question mark on the daily puzzle page shows this list too. A puzzle that isn't solved has no medal. The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
 
 You can play the puzzles of past days at any time and earn their medals. A streak counts days in a row, whichever medal you got, but only if you solved each puzzle on its own day.
 
