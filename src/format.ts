@@ -6,8 +6,15 @@ export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   hard: 'Hard',
   expert: 'Expert',
   master: 'Master',
-  extreme: 'Extreme',
+  custom: 'Custom',
 };
+
+/** 5 becomes "5.0" */
+export const formatRating = (rating: number) => rating.toFixed(1);
+
+/** "Master", or "Master 3.8" if the puzzle's rating is known. */
+export const nameGame = ({ difficulty, rating }: { difficulty: Difficulty; rating?: number }) =>
+  rating === undefined ? DIFFICULTY_NAMES[difficulty] : `${DIFFICULTY_NAMES[difficulty]} ${formatRating(rating)}`;
 
 /** 75 becomes "1:15" and 3675 becomes "1:01:15". */
 export function formatTime(totalSeconds: number): string {

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DIFFICULTY_NAMES, formatTime } from '../format';
+import { DIFFICULTY_NAMES, formatRating, formatTime, nameGame } from '../format';
 import type { Game } from '../state/reducer';
 import { LevelPicture } from './LevelPicture';
 import { useLevelLooks } from './levels';
@@ -15,7 +15,7 @@ export function GameTile({ game, label, onPress }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label} ${name}, ${formatTime(game.seconds)} played, ${left} cells left`}
+      accessibilityLabel={`${label} ${nameGame(game)}, ${formatTime(game.seconds)} played, ${left} cells left`}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, { backgroundColor: look.background, opacity: pressed ? 0.85 : 1 }]}>
       <View style={styles.picture}>
@@ -25,6 +25,7 @@ export function GameTile({ game, label, onPress }: Props) {
         {name}
       </Text>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.time, { color: look.detail }]}>
+        {game.rating === undefined ? '' : `${formatRating(game.rating)} · `}
         {formatTime(game.seconds)}
       </Text>
     </Pressable>

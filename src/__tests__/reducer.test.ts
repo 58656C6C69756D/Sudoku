@@ -248,3 +248,19 @@ test('a retry keeps the hints of earlier tries', () => {
   expect(failed.daily[day]).toMatchObject({ medal: 'failed', errors: 4, hints: 1 });
   expect(run(failed, startDaily).games[day]).toMatchObject({ errors: 4, tryErrors: 0, hints: 1 });
 });
+
+test('a custom game keeps its rating, which is offered again, and sets no best time', () => {
+  const puzzle = { ...puzzles, rating: 5.4 };
+  const custom = run(initialState, { type: 'startClassic', id, difficulty: 'custom', puzzle });
+  expect(custom.games[id].rating).toBe(5.4);
+  expect(custom.settings.customRating).toBe(5.4);
+  expect(solve(play(custom, id, { type: 'tick' }), id).stats.custom).toEqual({ solved: 1, bestSeconds: null });
+  const failed = makeErrors(custom, id, 4);
+  expect(run(failed, { type: 'retryClassic', id }).games[id].rating).toBe(5.4);
+});
+
+test('a daily puzzle keeps its rating when it is tried again', () => {
+  const puzzle = { ...puzzles, rating: 3.8 };
+  const failed = makeErrors(run(initialState, { ...startDaily, puzzle } as Action), day, 4);
+  expect(run(failed, { ...startDaily, puzzle: failed.games[day] } as Action).games[day].rating).toBe(3.8);
+});

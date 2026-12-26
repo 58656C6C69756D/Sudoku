@@ -15,7 +15,7 @@ import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
-import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
+import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime, nameGame } from '../format';
 import { currentStreak, DailyDifficulty } from '../game/daily';
 import { colOf, rowOf } from '../game/grid';
 import { vibrateEnd, vibrateTap } from '../haptics';
@@ -121,7 +121,7 @@ export default function GameScreen() {
   });
   const heartAt = (place: number) => ({ x: HEARTS_LEFT + heartOffset(game, place), y: STATUS_HEIGHT / 2 });
   const full = game.values.every(Boolean);
-  const level = DIFFICULTY_NAMES[game.difficulty];
+  const level = nameGame(game);
 
   return (
     <ScrollView
@@ -192,6 +192,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
     if (result) message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
     message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+  } else if (game.difficulty === 'custom') {
+    message = `${describeSolve(game)}.`;
   } else if (game.hints) {
     message = `${time} with ${countHints(game.hints)}. Only games without hints set a best time.`;
   } else {

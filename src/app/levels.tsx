@@ -7,9 +7,11 @@ import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { GameTile } from '../components/GameTile';
 import { LevelPicture } from '../components/LevelPicture';
+import { RatingPicker } from '../components/RatingPicker';
 import { LEVEL_DETAILS, useLevelLooks } from '../components/levels';
 import { DIFFICULTY_NAMES, formatTime } from '../format';
 import { DIFFICULTIES, Difficulty, takePuzzle } from '../game/puzzles';
+import type { Level } from '../game/ratings';
 import { useAppState } from '../state/AppStateProvider';
 import { classicGames, DifficultyStats, GameId, MAX_CLASSIC_GAMES } from '../state/reducer';
 
@@ -17,6 +19,9 @@ function describeStats({ solved, bestSeconds }: DifficultyStats): string {
   if (bestSeconds === null) return solved ? `${solved} solved` : 'Not solved yet';
   return `${solved} solved, best ${formatTime(bestSeconds)}`;
 }
+
+/** A level, or the rating of a custom game. */
+type Choice = Level | number;
 
 const newGameId = (): GameId => `game-${Date.now()}`;
 
@@ -35,15 +40,27 @@ export default function LevelsScreen() {
   const cardHeight = Math.max(84, Math.min(150, space / DIFFICULTIES.length));
   const pictureSize = Math.min(110, cardHeight - 24);
   const games = classicGames(state);
-  /** The level to start once the player has chosen which game makes room for it. */
-  const [replacing, setReplacing] = useState<Difficulty | null>(null);
+  /** What to start once the player has chosen which game makes room for it. */
+  const [replacing, setReplacing] = useState<Choice | null>(null);
+  const [choosingRating, setChoosingRating] = useState(false);
+  const [rating, setRating] = useState(state.settings.customRating);
 
-  const start = (difficulty: Difficulty, replaces?: GameId) => {
+  const close = () => {
     setReplacing(null);
+    setChoosingRating(false);
+  };
+
+  const start = (choice: Choice, replaces?: GameId) => {
+    close();
     const id = newGameId();
-    dispatch({ type: 'startClassic', id, difficulty, puzzle: takePuzzle(difficulty), replaces });
+    const difficulty = typeof choice === 'number' ? 'custom' : choice;
+    dispatch({ type: 'startClassic', id, difficulty, puzzle: takePuzzle(choice), replaces });
     router.replace(`/game?id=${id}`);
   };
+
+  const choose = (choice: Choice) => (games.length >= MAX_CLASSIC_GAMES ? setReplacing(choice) : start(choice));
+
+  const press = (difficulty: Difficulty) => (difficulty === 'custom' ? setChoosingRating(true) : choose(difficulty));
 
   return (
     <ScrollView
@@ -55,7 +72,7 @@ export default function LevelsScreen() {
           <Pressable
             key={difficulty}
             accessibilityRole="button"
-            onPress={() => (games.length >= MAX_CLASSIC_GAMES ? setReplacing(difficulty) : start(difficulty))}
+            onPress={() => press(difficulty)}
             style={({ pressed }) => [
               styles.card,
               {
@@ -76,17 +93,30 @@ export default function LevelsScreen() {
         );
       })}
 
+      {/* One dialog for both questions, because an iPhone can't open a second one while the first closes. */}
       <Dialog
-        visible={replacing !== null}
-        title="Which game should go?"
-        message={`You can keep ${MAX_CLASSIC_GAMES} games. Choose one to replace with the new game.`}
-        onClose={() => setReplacing(null)}>
-        <View style={styles.tiles}>
-          {games.map(([id, game]) => (
-            <GameTile key={id} game={game} label="Replace" onPress={() => replacing && start(replacing, id)} />
-          ))}
-        </View>
-        <Button kind="plain" label="Keep them all" onPress={() => setReplacing(null)} />
+        visible={replacing !== null || choosingRating}
+        title={replacing === null ? 'Custom' : 'Which game should go?'}
+        message={
+          replacing === null ? undefined : `You can keep ${MAX_CLASSIC_GAMES} games. Choose one to replace with the new game.`
+        }
+        onClose={close}>
+        {replacing === null ? (
+          <>
+            <RatingPicker rating={rating} onChange={setRating} />
+            <Button label="Play" onPress={() => choose(rating)} />
+            <Button kind="plain" label="Cancel" onPress={close} />
+          </>
+        ) : (
+          <>
+            <View style={styles.tiles}>
+              {games.map(([id, game]) => (
+                <GameTile key={id} game={game} label="Replace" onPress={() => start(replacing, id)} />
+              ))}
+            </View>
+            <Button kind="plain" label="Keep them all" onPress={close} />
+          </>
+        )}
       </Dialog>
     </ScrollView>
   );

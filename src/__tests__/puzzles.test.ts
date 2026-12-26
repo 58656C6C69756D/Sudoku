@@ -1,11 +1,8 @@
-import expert from '../game/bank/expert.json';
-import extreme from '../game/bank/extreme.json';
-import hard from '../game/bank/hard.json';
-import master from '../game/bank/master.json';
-import normal from '../game/bank/normal.json';
+import bank from '../game/bank.json';
 import { dailyPuzzle, seededRandom } from '../game/daily';
 import { findConflicts, Grid, PEERS, UNITS } from '../game/grid';
-import { countPuzzles, DIFFICULTIES, solve, takePuzzle } from '../game/puzzles';
+import { countPuzzles, RATINGS, solve, takePuzzle } from '../game/puzzles';
+import { levelOf, LEVELS } from '../game/ratings';
 
 /** Counts solutions by brute force, up to 2. */
 function countSolutions(puzzle: Grid): number {
@@ -49,13 +46,29 @@ test('solves a known puzzle', () => {
 });
 
 test('the bank is complete, and no puzzle is in it twice', () => {
-  const all = [normal, hard, expert, master, extreme].flatMap((bank) => bank.match(/[0-9]{81}/g) ?? []);
+  const all = Object.values(bank).flatMap((puzzles) => puzzles.match(/[0-9]{81}/g) ?? []);
   expect(all.length).toBe(50_000);
   expect(new Set(all).size).toBe(all.length);
-  expect(DIFFICULTIES.map(countPuzzles)).toEqual([10_000, 10_000, 10_000, 10_000, 10_000]);
+  expect(LEVELS.map(countPuzzles)).toEqual([10_000, 10_000, 10_000, 10_000]);
 });
 
-describe.each(DIFFICULTIES)('%s puzzles', (difficulty) => {
+test('every rating belongs to one level, or is above master', () => {
+  expect(RATINGS).toEqual([...RATINGS].sort((a, b) => a - b));
+  expect([1.5, 2, 2.3, 2.8, 3, 3.4, 3.6, 4.2, 4.3, 9.3].map(levelOf)).toEqual([
+    'normal', 'normal', 'hard', 'hard', 'expert', 'expert', 'master', 'master', undefined, undefined,
+  ]);
+  for (const rating of RATINGS.filter((rating) => rating <= 4.2)) expect(levelOf(rating)).toBeDefined();
+});
+
+test('there is a valid puzzle for every rating', () => {
+  for (const rating of RATINGS) {
+    const puzzle = takePuzzle(rating, 0, () => 0.999);
+    expectValid(puzzle);
+    expect(countPuzzles(rating)).toBeGreaterThan(0);
+  }
+});
+
+describe.each(LEVELS)('%s puzzles', (difficulty) => {
   test('are valid and have one solution', () => {
     // Spread over the bank, because checking all of it takes minutes.
     for (let place = 0; place < countPuzzles(difficulty); place += 250) {

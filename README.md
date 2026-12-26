@@ -2,7 +2,7 @@
 
 A sudoku app for Android and iOS, built with Expo and React Native from one codebase.
 
-- Five levels, from normal to extreme, which work offline.
+- Four levels, from normal to master, and custom games where you choose the rating. Every puzzle shows its rating. They all work offline.
 - 50,000 puzzles from the [Sudoku Exchange puzzle bank](https://github.com/grantm/sudoku-exchange-puzzle-bank), each with one solution and a difficulty rating.
 - A daily puzzle with medals, a calendar and an animated streak.
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
@@ -106,16 +106,18 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 ## How the levels work
 
-The puzzles come from the public domain [Sudoku Exchange puzzle bank](https://github.com/grantm/sudoku-exchange-puzzle-bank), which rates each one by the hardest step it takes. The app has 10,000 for each level:
+The puzzles come from the public domain [Sudoku Exchange puzzle bank](https://github.com/grantm/sudoku-exchange-puzzle-bank), which rates each one by the hardest step it takes. The app has 10,000 for each level, spread evenly over the level's ratings, and 10,000 for the ratings above master:
 
 | Level | Rating | Digits at the start | Typical hardest step |
 | --- | --- | --- | --- |
-| Normal | 1.5 to 2.3 | 30 or more | The only place for a digit in a row or column, or the only digit for a cell |
-| Hard | 2.5 to 3.0 | 26 or more | Pairs and digits locked to a line |
-| Expert | 3.2 to 3.8 | 24 or more | Triples, X-wings and swordfish |
-| Master | 4.0 to 4.8 | 24 or more | XY-wings, XYZ-wings and short chains |
-| Extreme | 5.0 or more | 22 or more | Long chains of steps |
+| Normal | 1.5 to 2.1 | 30 or more | The only place for a digit in a row or column |
+| Hard | 2.2 to 2.8 | 26 or more | The only digit for a cell, and digits locked to a line |
+| Expert | 2.9 to 3.5 | 24 or more | Pairs and X-wings |
+| Master | 3.6 to 4.2 | 24 or more | Triples, swordfish and XY-wings |
+| Custom | 1.5 to 9.3, one rating of your choice | Any | From single digits to long chains that branch |
+
+The bank has very few puzzles for some ratings, such as 2 for 6.1 and 1 for 9.3, so those come back sooner. Custom games set no best time.
 
 Each time a puzzle is used, the app swaps its digits, rows and columns, so it looks new but stays as hard. The daily puzzle goes through a level's 10,000 puzzles day by day, so it takes 27 years for one to come back.
 
-`scripts/pick-puzzles.ts` picks the puzzles. Change the ratings there to make a level easier or harder.
+`scripts/pick-puzzles.ts` picks the puzzles. Change the ratings in `src/game/ratings.ts` and run it again to make a level easier or harder.

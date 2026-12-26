@@ -60,7 +60,7 @@ function PlayCard() {
       style={({ pressed }) => [styles.card, { backgroundColor: look.background, opacity: pressed ? 0.85 : 1 }]}>
       <View style={styles.cardText}>
         <Text style={[styles.playTitle, { color: look.text }]}>Play</Text>
-        <Text style={[styles.detail, { color: look.detail }]}>Choose from five levels</Text>
+        <Text style={[styles.detail, { color: look.detail }]}>Choose a level</Text>
       </View>
       <View style={styles.picture}>
         <LevelPicture difficulty="hard" />

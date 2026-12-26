@@ -1,22 +1,24 @@
-import expert from './bank/expert.json';
-import extreme from './bank/extreme.json';
-import hard from './bank/hard.json';
-import master from './bank/master.json';
-import normal from './bank/normal.json';
+import bank from './bank.json';
 import { ALL_DIGITS, bit, colOf, countBits, Grid, onlyDigit, PEERS, rowOf } from './grid';
+import { isInLevel, Level, LEVELS } from './ratings';
 
-export const DIFFICULTIES = ['normal', 'hard', 'expert', 'master', 'extreme'] as const;
-export type Difficulty = (typeof DIFFICULTIES)[number];
+/** In a custom game, the player chooses the rating. */
+export type Difficulty = Level | 'custom';
+export const DIFFICULTIES: Difficulty[] = [...LEVELS, 'custom'];
 
-export type Puzzle = { puzzle: Grid; solution: Grid };
+/** The rating is missing in games from before 0.5.0. */
+export type Puzzle = { puzzle: Grid; solution: Grid; rating?: number };
 
 type Random = () => number;
 
 /**
- * Rated puzzles with one solution each, from the Sudoku Exchange puzzle bank, written one after the other.
- * scripts/pick-puzzles.ts chose them.
+ * Puzzles with one solution each, from the Sudoku Exchange puzzle bank, by their rating from easy to hard.
+ * Each text holds a rating's puzzles one after the other. scripts/pick-puzzles.ts chose them.
  */
-const BANK: Record<Difficulty, string> = { normal, hard, expert, master, extreme };
+const BANK = Object.entries(bank).map(([rating, puzzles]) => ({ rating: Number(rating), puzzles }));
+
+/** Every rating that has puzzles, from easy to hard. */
+export const RATINGS = BANK.map(({ rating }) => rating);
 
 function shuffle<T>(items: T[], random: Random): T[] {
   for (let i = items.length - 1; i > 0; i--) {
@@ -74,12 +76,27 @@ export function disguise(puzzle: Grid, random: Random): Grid {
   });
 }
 
-export const countPuzzles = (difficulty: Difficulty) => BANK[difficulty].length / 81;
+/** The part of the bank for a level or for a single rating. */
+const groupsFor = (choice: Level | number) =>
+  BANK.filter(({ rating }) => (typeof choice === 'number' ? rating === choice : isInLevel(rating, choice)));
 
-/** Takes a puzzle from the bank, at a place or at random. Places past the end start over. */
-export function takePuzzle(difficulty: Difficulty, place?: number, random: Random = Math.random): Puzzle {
-  const count = countPuzzles(difficulty);
-  const start = (place === undefined ? Math.floor(random() * count) : place % count) * 81;
-  const puzzle = disguise([...BANK[difficulty].slice(start, start + 81)].map(Number), random);
-  return { puzzle, solution: solve(puzzle) };
+export const countPuzzles = (choice: Level | number) =>
+  groupsFor(choice).reduce((count, { puzzles }) => count + puzzles.length / 81, 0);
+
+/** A prime number, so that steps of this size visit every puzzle once, and mix a level's ratings on the way. */
+const STRIDE = 6173;
+
+/** Takes a puzzle of a level or rating, at a place or at random. Places past the end start over. */
+export function takePuzzle(choice: Level | number, place?: number, random: Random = Math.random): Puzzle {
+  const count = countPuzzles(choice);
+  let index = place === undefined ? Math.floor(random() * count) : (place * STRIDE) % count;
+  for (const { rating, puzzles } of groupsFor(choice)) {
+    const text = puzzles.slice(index * 81, index * 81 + 81);
+    if (text) {
+      const puzzle = disguise([...text].map(Number), random);
+      return { puzzle, solution: solve(puzzle), rating };
+    }
+    index -= puzzles.length / 81;
+  }
+  throw new Error(`There are no puzzles for ${choice}`);
 }

@@ -1,11 +1,13 @@
-import type { Difficulty } from '../game/puzzles';
 import { mix } from '../color';
+import { DIFFICULTY_NAMES } from '../format';
+import type { Difficulty } from '../game/puzzles';
+import { levelOf } from '../game/ratings';
 import { Theme, useTheme } from '../theme';
 
 type LevelLook = { background: string; text: string; detail: string; clue: string; empty: string; mark: string };
 
 /** From light and calm to dark and intense, in shades of the chosen color. */
-function createLooks({ dark, hard, expert }: Theme): Record<Difficulty, LevelLook> {
+function createLooks({ dark, hard, expert, surface, ink, muted, line, accent }: Theme): Record<Difficulty, LevelLook> {
   const white = '#FFFFFF';
   const black = '#18181B';
   const strong = (background: string, clue: string, mark = white): LevelLook => ({
@@ -31,7 +33,8 @@ function createLooks({ dark, hard, expert }: Theme): Record<Difficulty, LevelLoo
       empty: dark ? '#383844' : '#2B2B36',
       mark: '#F5B921',
     },
-    extreme: strong(dark ? '#8C1626' : '#7E1020', '#D9707A', '#FFC24D'),
+    // Not a step on the scale, so it has no color of its own.
+    custom: { background: surface, text: ink, detail: muted, clue: mix(line, muted, 0.35), empty: line, mark: accent },
   };
 }
 
@@ -57,8 +60,17 @@ export function useLevelLooks(): Record<Difficulty, LevelLook> {
 
 export const LEVEL_DETAILS: Record<Difficulty, string> = {
   normal: 'One step at a time',
-  hard: 'Look for pairs',
-  expert: 'Triples and X-wings',
-  master: 'Wings and short chains',
-  extreme: 'Long chains of logic',
+  hard: 'Digits locked to a line',
+  expert: 'Pairs and X-wings',
+  master: 'Swordfish and XY-wings',
+  custom: 'Choose the rating yourself',
 };
+
+/** What a rating asks for, and which level it belongs to. */
+export function describeRating(rating: number): { name: string; detail: string } {
+  const level = levelOf(rating);
+  if (level) return { name: DIFFICULTY_NAMES[level], detail: LEVEL_DETAILS[level] };
+  const name = 'Above master';
+  if (rating < 6.2) return { name, detail: 'Rectangles and rare patterns' };
+  return { name, detail: rating < 8 ? 'Long chains of logic' : 'Chains that branch' };
+}
