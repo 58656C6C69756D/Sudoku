@@ -1,6 +1,11 @@
+import expert from '../game/bank/expert.json';
+import extreme from '../game/bank/extreme.json';
+import hard from '../game/bank/hard.json';
+import master from '../game/bank/master.json';
+import normal from '../game/bank/normal.json';
 import { dailyPuzzle, seededRandom } from '../game/daily';
 import { findConflicts, Grid, PEERS, UNITS } from '../game/grid';
-import { BANK, DIFFICULTIES, solve, takePuzzle } from '../game/puzzles';
+import { countPuzzles, DIFFICULTIES, solve, takePuzzle } from '../game/puzzles';
 
 /** Counts solutions by brute force, up to 2. */
 function countSolutions(puzzle: Grid): number {
@@ -43,16 +48,17 @@ test('solves a known puzzle', () => {
   expect(solve(puzzle)).toEqual(solution);
 });
 
-test('the bank has different puzzles in every place, and none in two levels', () => {
-  const all = DIFFICULTIES.flatMap((difficulty) => BANK[difficulty]);
-  expect(all.every((text) => /^[0-9]{81}$/.test(text))).toBe(true);
+test('the bank is complete, and no puzzle is in it twice', () => {
+  const all = [normal, hard, expert, master, extreme].flatMap((bank) => bank.match(/[0-9]{81}/g) ?? []);
+  expect(all.length).toBe(50_000);
   expect(new Set(all).size).toBe(all.length);
+  expect(DIFFICULTIES.map(countPuzzles)).toEqual([10_000, 10_000, 10_000, 10_000, 10_000]);
 });
 
 describe.each(DIFFICULTIES)('%s puzzles', (difficulty) => {
   test('are valid and have one solution', () => {
     // Spread over the bank, because checking all of it takes minutes.
-    for (let place = 0; place < BANK[difficulty].length; place += 50) {
+    for (let place = 0; place < countPuzzles(difficulty); place += 250) {
       expectValid(takePuzzle(difficulty, place, seededRandom(`test ${place}`)));
     }
   });
@@ -67,9 +73,9 @@ describe.each(DIFFICULTIES)('%s puzzles', (difficulty) => {
 });
 
 test('daily puzzles start over after the last one, still in a new look', () => {
-  // 2,000 days apart
+  // 10,000 days apart
   const first = dailyPuzzle('2026-12-28', 'hard');
-  const later = dailyPuzzle('2032-06-19', 'hard');
+  const later = dailyPuzzle('2054-05-15', 'hard');
   expectValid(later);
   expect(later.puzzle).not.toEqual(first.puzzle);
   expect(later.puzzle.filter(Boolean).length).toBe(first.puzzle.filter(Boolean).length);

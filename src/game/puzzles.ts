@@ -12,8 +12,11 @@ export type Puzzle = { puzzle: Grid; solution: Grid };
 
 type Random = () => number;
 
-/** Rated puzzles with one solution each, from the Sudoku Exchange puzzle bank. scripts/pick-puzzles.ts chose them. */
-export const BANK: Record<Difficulty, string[]> = { normal, hard, expert, master, extreme };
+/**
+ * Rated puzzles with one solution each, from the Sudoku Exchange puzzle bank, written one after the other.
+ * scripts/pick-puzzles.ts chose them.
+ */
+const BANK: Record<Difficulty, string> = { normal, hard, expert, master, extreme };
 
 function shuffle<T>(items: T[], random: Random): T[] {
   for (let i = items.length - 1; i > 0; i--) {
@@ -71,10 +74,12 @@ export function disguise(puzzle: Grid, random: Random): Grid {
   });
 }
 
+export const countPuzzles = (difficulty: Difficulty) => BANK[difficulty].length / 81;
+
 /** Takes a puzzle from the bank, at a place or at random. Places past the end start over. */
 export function takePuzzle(difficulty: Difficulty, place?: number, random: Random = Math.random): Puzzle {
-  const bank = BANK[difficulty];
-  const text = bank[place === undefined ? Math.floor(random() * bank.length) : place % bank.length];
-  const puzzle = disguise([...text].map(Number), random);
+  const count = countPuzzles(difficulty);
+  const start = (place === undefined ? Math.floor(random() * count) : place % count) * 81;
+  const puzzle = disguise([...BANK[difficulty].slice(start, start + 81)].map(Number), random);
   return { puzzle, solution: solve(puzzle) };
 }

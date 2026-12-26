@@ -1,5 +1,6 @@
 /**
  * Picks the app's puzzles from the Sudoku Exchange puzzle bank and writes them to src/game/bank.
+ * Each level is one long text with 81 digits for each puzzle, because the app loads that much faster than a list.
  * The bank is in the public domain, and each of its puzzles has one solution and a difficulty rating:
  * https://github.com/grantm/sudoku-exchange-puzzle-bank
  *
@@ -14,8 +15,8 @@ import { join } from 'path';
 
 import type { Difficulty } from '../src/game/puzzles';
 
-/** Enough for a daily puzzle at each level for more than five years without a repeat. */
-const COUNT = 2000;
+/** For each level. */
+const COUNT = 10_000;
 
 type Rule = { file: string; ratings: [from: number, to: number]; minClues: number };
 
@@ -42,6 +43,6 @@ for (const [difficulty, { file, ratings, minClues }] of Object.entries(RULES)) {
     .slice(0, COUNT)
     .map(([, puzzle]) => puzzle);
   if (picked.length < COUNT) throw new Error(`Only ${picked.length} puzzles fit ${difficulty}`);
-  writeFileSync(`src/game/bank/${difficulty}.json`, `${JSON.stringify(picked, null, 1)}\n`);
+  writeFileSync(`src/game/bank/${difficulty}.json`, `${JSON.stringify(picked.join(''))}\n`);
   console.log(`Picked ${picked.length} puzzles for ${difficulty}`);
 }
