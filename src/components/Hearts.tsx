@@ -28,6 +28,8 @@ export function useHeartLoss(game: Game | undefined): HeartLoss | null {
     setSeen(game);
     const before = seen ? heartsLeft(seen) : 0;
     const left = heartsLeft(game);
+    // A new try brings the hearts back.
+    if (left > before) setLoss(null);
     if (seen && left < before) {
       const cell = game.values.findIndex((value, i) => value !== seen.values[i]);
       const kind = (game.hints ?? 0) > (seen.hints ?? 0) ? 'hint' : 'mistake';

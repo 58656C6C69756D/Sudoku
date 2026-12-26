@@ -5,6 +5,7 @@ import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board, layOutBoard } from '../components/Board';
+import { INTRO } from '../components/BoardIntro';
 import { Button } from '../components/Button';
 import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
@@ -43,7 +44,23 @@ export default function GameScreen() {
   const [paused, setPaused] = useState(false);
 
   const ended = game !== undefined && game.status !== 'playing';
-  const running = focused && !paused && !ended;
+
+  // A puzzle that hasn't been touched yet draws itself, also when it's tried again. The clock waits for it.
+  const still = useReducedMotion();
+  const [introTry, setIntroTry] = useState(game && !game.history.length && game.selected === null ? game.tries : null);
+  const [seenTry, setSeenTry] = useState(game?.tries);
+  if (game && game.tries !== seenTry) {
+    setSeenTry(game.tries);
+    setIntroTry(game.tries);
+  }
+  const appearing = introTry !== null && !still;
+  useEffect(() => {
+    if (!appearing) return;
+    const timer = setTimeout(() => setIntroTry(null), INTRO);
+    return () => clearTimeout(timer);
+  }, [appearing, introTry]);
+
+  const running = focused && !paused && !ended && !appearing;
 
   const play = useCallback((move: Move) => dispatch({ type: 'play', id, move, today }), [dispatch, id, today]);
   const select = useCallback((cell: number) => play({ type: 'select', cell }), [play]);
@@ -63,7 +80,6 @@ export default function GameScreen() {
   }, []);
 
   // The dialog waits until the wave has crossed the solved board.
-  const still = useReducedMotion();
   const dialogDelay = game?.status === 'solved' && !still ? SOLVED_WAVE : 0;
   const [dialogOpen, setDialogOpen] = useState(false);
   useEffect(() => {
@@ -126,7 +142,7 @@ export default function GameScreen() {
             <IconButton
               icon={paused ? 'play' : 'pause'}
               label={paused ? 'Resume' : 'Pause'}
-              disabled={ended}
+              disabled={ended || appearing}
               onPress={() => setPaused(!paused)}
             />
           </View>
@@ -135,6 +151,7 @@ export default function GameScreen() {
           game={game}
           maxSize={boardSize}
           paused={paused}
+          appearing={appearing}
           onSelect={select}
         />
         {loss ? (
@@ -143,7 +160,7 @@ export default function GameScreen() {
       </View>
 
       <View style={styles.controls}>
-        <Controls game={game} width={boardSize} hints={settings.hints} disabled={paused || ended} onMove={play} />
+        <Controls game={game} width={boardSize} hints={settings.hints} disabled={paused || ended || appearing} onMove={play} />
         {full && !ended ? (
           <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: theme.error }]}>
             The board is full, but something isn&apos;t right yet.
