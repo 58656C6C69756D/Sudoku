@@ -2,6 +2,7 @@ import { DailyDifficulty, DailyResults, DateKey, HINT_COST, MAX_ERRORS, medalFor
 import { DIFFICULTIES, Difficulty, Puzzle } from '../game/puzzles';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 import type { ColorName } from '../theme';
+import type { Solve } from './history';
 
 /** A daily puzzle's id is its date. Other games get one that isn't a date. */
 export type GameId = string;
@@ -59,6 +60,8 @@ export type AppState = {
   games: Record<GameId, Game>;
   daily: DailyResults;
   stats: Stats;
+  /** Every solved puzzle with a rating, oldest first, for the statistics screen. */
+  history: Solve[];
   settings: Settings;
 };
 
@@ -87,6 +90,7 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
+  history: [],
   settings: {
     vibration: 2,
     theme: 'system',
@@ -236,9 +240,16 @@ function statusOf(game: Game): Game['status'] {
   return game.values.every((value, cell) => value === game.solution[cell]) ? 'solved' : 'playing';
 }
 
+/** Adds a solved puzzle to the history. Games from before 0.5.0 have no rating to list them by. */
+function remember(history: Solve[], { rating, date, seconds, errors, hints }: Game, today: DateKey): Solve[] {
+  if (rating === undefined) return history;
+  return [...history, { rating, day: today, seconds, errors, hints, daily: date !== null }];
+}
+
 /** Ends a game and records it: a medal for a daily puzzle, or statistics for a classic game. */
-function finish(state: AppState, id: GameId, finished: Game, today: DateKey): AppState {
+function finish(before: AppState, id: GameId, finished: Game, today: DateKey): AppState {
   const { date, difficulty, errors, hints, seconds, tries, status } = finished;
+  const state = status === 'solved' ? { ...before, history: remember(before.history, finished, today) } : before;
   const games = { ...state.games, [id]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
@@ -313,6 +324,6 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'changeSettings':
       return { ...state, settings: { ...state.settings, ...action.settings } };
     case 'resetStats':
-      return { ...state, stats: emptyStats() };
+      return { ...state, stats: emptyStats(), history: [] };
   }
 }

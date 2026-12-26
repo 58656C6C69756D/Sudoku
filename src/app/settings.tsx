@@ -163,7 +163,7 @@ export default function SettingsScreen() {
       <Dialog
         visible={confirming}
         title="Reset statistics?"
-        message="This clears your solved counts and best times. Your daily medals stay. You can't undo it."
+        message="This clears your solved puzzles and best times. Your daily medals stay. You can't undo it."
         onClose={() => setConfirming(false)}>
         <Button
           label="Reset statistics"

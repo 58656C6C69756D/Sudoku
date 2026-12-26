@@ -28,7 +28,10 @@ export default function HomeScreen() {
           <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>
             Sudoku
           </Text>
-          <IconButton icon="sliders" label="Settings" onPress={() => router.push('/settings')} />
+          <View style={styles.icons}>
+            <IconButton icon="bar-chart-2" label="Statistics" onPress={() => router.push('/statistics')} />
+            <IconButton icon="sliders" label="Settings" onPress={() => router.push('/settings')} />
+          </View>
         </View>
 
         <DailyCard />
@@ -118,6 +121,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, padding: 20, width: '100%', maxWidth: 560, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -10 },
+  icons: { flexDirection: 'row' },
   title: { fontSize: 34, fontWeight: '700', letterSpacing: -0.8 },
   daily: { borderRadius: 24, padding: 20, marginTop: 16, marginBottom: 12, gap: 14, overflow: 'hidden' },
   dailyTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },

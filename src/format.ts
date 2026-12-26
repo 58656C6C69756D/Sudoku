@@ -1,4 +1,4 @@
-import { DailyResult, HINT_COST } from './game/daily';
+import { addDays, DailyResult, DateKey, fromDateKey, HINT_COST } from './game/daily';
 import type { Difficulty } from './game/puzzles';
 
 export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
@@ -27,9 +27,12 @@ export function formatTime(totalSeconds: number): string {
 
 type Tally = Pick<DailyResult, 'errors' | 'hints' | 'seconds' | 'tries'>;
 
+/** Wrong digits, without the hearts that hints took. */
+export const mistakesIn = ({ errors, hints = 0 }: Pick<Tally, 'errors' | 'hints'>) => errors - hints * HINT_COST;
+
 /** "1 mistake and 2 hints". Each hint counts for as many hearts as it took. */
 export function countMistakes({ errors, hints = 0 }: Pick<Tally, 'errors' | 'hints'>): string {
-  const mistakes = errors - hints * HINT_COST;
+  const mistakes = mistakesIn({ errors, hints });
   const counted = mistakes === 0 ? 'no mistakes' : mistakes === 1 ? '1 mistake' : `${mistakes} mistakes`;
   if (!hints) return counted;
   const taken = countHints(hints);
@@ -47,6 +50,14 @@ export const countDays = (days: number) => (days === 1 ? '1 day' : `${days} days
 /** "Saturday, December 26" */
 export const formatDay = (date: Date) =>
   date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** "Today", "Yesterday", "Dec 24", or "Dec 24, 2025" in another year. */
+export function formatRecentDay(day: DateKey, today: DateKey): string {
+  if (day === today) return 'Today';
+  if (day === addDays(today, -1)) return 'Yesterday';
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
+  return fromDateKey(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year });
+}
 
 /** "December 2026" */
 export const formatMonth = (date: Date) =>

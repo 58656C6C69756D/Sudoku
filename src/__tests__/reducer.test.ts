@@ -10,6 +10,7 @@ import {
   reducer,
   resultsToShow,
 } from '../state/reducer';
+import { ratingScale, rangeAfterDrag, summarize } from '../state/history';
 import { readV3, upgradeV1, upgradeV2 } from '../state/storage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({}));
@@ -263,4 +264,51 @@ test('a daily puzzle keeps its rating when it is tried again', () => {
   const puzzle = { ...puzzles, rating: 3.8 };
   const failed = makeErrors(run(initialState, { ...startDaily, puzzle } as Action), day, 4);
   expect(run(failed, { ...startDaily, puzzle: failed.games[day] } as Action).games[day].rating).toBe(3.8);
+});
+
+test('every solved puzzle with a rating goes into the history, with its day, time and mistakes', () => {
+  const rated = { ...puzzles, rating: 3.8 };
+  const started = run(initialState, { ...startDaily, puzzle: rated } as Action, {
+    ...startClassic(id),
+    puzzle: { ...puzzles, rating: 1.7 },
+  } as Action);
+  const first = solve(makeErrors(play(started, day, { type: 'tick' }), day, 1), day);
+  const both = solve(play(first, id, { type: 'hint' }), id);
+  expect(both.history).toEqual([
+    { rating: 3.8, day, seconds: 1, errors: 1, hints: undefined, daily: true },
+    { rating: 1.7, day, seconds: 0, errors: 2, hints: 1, daily: false },
+  ]);
+  expect(readV3(JSON.parse(JSON.stringify(both))).history).toHaveLength(2);
+  expect(run(both, { type: 'resetStats' }).history).toEqual([]);
+});
+
+test('failed puzzles and ones without a rating stay out of the history', () => {
+  const rated = run(initialState, { ...startClassic(id), puzzle: { ...puzzles, rating: 1.7 } } as Action);
+  expect(makeErrors(rated, id, 4).history).toEqual([]);
+  expect(solve(classic, id).history).toEqual([]);
+  const { history, ...old } = initialState;
+  expect(readV3(old as AppState).history).toEqual([]);
+});
+
+test('sums up the history, where a time with hints is no best time', () => {
+  const solve = { day, daily: false };
+  const summary = summarize([
+    { ...solve, rating: 2, seconds: 100, errors: 1 },
+    { ...solve, rating: 2.5, seconds: 50, errors: 4, hints: 1 },
+  ]);
+  expect(summary).toEqual({ averageSeconds: 75, bestSeconds: 100, averageMistakes: 1.5 });
+  expect(summarize([])).toBeNull();
+});
+
+test('the scale of ratings reaches the hardest solved puzzle', () => {
+  const solve = { day, daily: false, seconds: 1, errors: 0 };
+  expect(ratingScale([])).toEqual({ from: 1.5, to: 4.2 });
+  expect(ratingScale([{ ...solve, rating: 5.4 }, { ...solve, rating: 2 }])).toEqual({ from: 1.5, to: 5.4 });
+});
+
+test('the ends of the rating range stop at each other', () => {
+  const range = { from: 2, to: 3 };
+  expect(rangeAfterDrag(range, 'from', 2.5)).toEqual({ from: 2.5, to: 3 });
+  expect(rangeAfterDrag(range, 'from', 3.4)).toEqual({ from: 3, to: 3 });
+  expect(rangeAfterDrag(range, 'to', 1.6)).toEqual({ from: 2, to: 2 });
 });
