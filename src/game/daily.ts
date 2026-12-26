@@ -3,17 +3,24 @@ import { generatePuzzle, Puzzle } from './generator';
 /** A calendar day in the phone's own time zone, written as "2026-12-31" so that days sort as text. */
 export type DateKey = string;
 
-export type Medal = 'gold' | 'silver' | 'bronze' | 'failed';
-export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'failed'];
+export type Medal = 'gold' | 'silver' | 'bronze' | 'iron' | 'failed';
+export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'iron', 'failed'];
 
-export type DailyResult = { medal: Medal; errors: number; seconds: number; difficulty: DailyDifficulty };
+/** Mistakes and time add up over all of the day's tries. */
+export type DailyResult = {
+  medal: Medal;
+  errors: number;
+  seconds: number;
+  tries: number;
+  difficulty: DailyDifficulty;
+};
 export type DailyResults = Record<DateKey, DailyResult>;
 
 /** The levels to choose from each day. */
 export const DAILY_DIFFICULTIES = ['hard', 'expert', 'master'] as const;
 export type DailyDifficulty = (typeof DAILY_DIFFICULTIES)[number];
 
-/** One more mistake than this ends the daily puzzle. */
+/** One more mistake than this ends a try at the daily puzzle. */
 export const MAX_ERRORS = 3;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -49,10 +56,11 @@ export function seededRandom(text: string): () => number {
 export const generateDailyPuzzle = (key: DateKey, difficulty: DailyDifficulty): Promise<Puzzle> =>
   generatePuzzle(difficulty, seededRandom(`daily ${key} ${difficulty}`));
 
+/** The medal for a solved puzzle. More than three mistakes takes at least one retry. */
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';
-  return errors <= MAX_ERRORS ? 'bronze' : 'failed';
+  return errors <= MAX_ERRORS ? 'bronze' : 'iron';
 }
 
 const isSolved = (result: DailyResult | undefined) => result !== undefined && result.medal !== 'failed';

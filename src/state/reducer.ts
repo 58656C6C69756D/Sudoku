@@ -21,6 +21,9 @@ export type Game = Puzzle & {
   seconds: number;
   /** Wrong digits entered so far. Undoing or erasing one doesn't take it back. */
   errors: number;
+  /** How many of those were made in the current try, and which try it is. Only the daily puzzle has retries. */
+  tryErrors: number;
+  tries: number;
   status: 'playing' | 'solved' | 'failed';
 };
 
@@ -50,6 +53,7 @@ export type Action =
   | { type: 'restore'; state: AppState }
   | { type: 'startClassic'; difficulty: Difficulty; puzzle: Puzzle }
   | { type: 'startDaily'; date: DateKey; difficulty: DailyDifficulty; puzzle: Puzzle }
+  | { type: 'retryDaily'; today: DateKey }
   | { type: 'play'; mode: Mode; move: Move }
   | { type: 'newDay'; today: DateKey }
   | { type: 'changeSettings'; settings: Partial<Settings> }
@@ -80,6 +84,8 @@ function createGame(difficulty: Difficulty, { puzzle, solution }: Puzzle, date: 
     history: [],
     seconds: 0,
     errors: 0,
+    tryErrors: 0,
+    tries: 1,
     status: 'playing',
   };
 }
@@ -104,8 +110,8 @@ function writeDigit(game: Game, cell: number, digit: number): Game {
       changes.push({ cell: peer, value: game.values[peer], notes: game.notes[peer] & ~bit(digit) });
     }
   }
-  const errors = game.errors + (digit === game.solution[cell] ? 0 : 1);
-  return { ...changeCells(game, changes), errors };
+  const added = digit === game.solution[cell] ? 0 : 1;
+  return { ...changeCells(game, changes), errors: game.errors + added, tryErrors: game.tryErrors + added };
 }
 
 function enterDigit(game: Game, digit: number): Game {
@@ -154,18 +160,18 @@ function applyMove(game: Game, move: Move): Game {
 }
 
 function statusOf(game: Game): Game['status'] {
-  if (game.date !== null && game.errors > MAX_ERRORS) return 'failed';
+  if (game.date !== null && game.tryErrors > MAX_ERRORS) return 'failed';
   return game.values.every((value, cell) => value === game.solution[cell]) ? 'solved' : 'playing';
 }
 
 /** Ends a game and records it: a medal for the daily puzzle, or statistics for a classic game. */
 function finish(state: AppState, mode: Mode, finished: Game): AppState {
-  const { date, difficulty, errors, seconds, status } = finished;
+  const { date, difficulty, errors, seconds, tries, status } = finished;
   const games = { ...state.games, [mode]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
     // Only startDaily sets a date, and it takes only the daily levels.
-    const result = { medal, errors, seconds, difficulty: difficulty as DailyDifficulty };
+    const result = { medal, errors, seconds, tries, difficulty: difficulty as DailyDifficulty };
     return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
   const { solved, bestSeconds } = state.stats[difficulty];
@@ -190,6 +196,16 @@ function endPastDaily(state: AppState, today: DateKey): AppState {
   return finish(state, 'daily', { ...game, status: 'failed' });
 }
 
+/** Clears the board for another try at today's failed puzzle. Its mistakes and time still count. */
+function retryDaily(state: AppState, today: DateKey): AppState {
+  const failed = state.games.daily;
+  if (failed?.status !== 'failed' || failed.date !== today) return state;
+  const { [today]: _, ...daily } = state.daily;
+  const { errors, seconds, tries } = failed;
+  const game = { ...createGame(failed.difficulty, failed, today), errors, seconds, tries: tries + 1 };
+  return { ...state, daily, games: { ...state.games, daily: game } };
+}
+
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'restore':
@@ -200,11 +216,13 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'startDaily': {
       const { date, difficulty, puzzle } = action;
-      // There is one attempt a day.
+      // There is one puzzle a day, though it can be retried.
       if (state.daily[date] || state.games.daily?.date === date) return state;
       const ended = endPastDaily(state, date);
       return { ...ended, games: { ...ended.games, daily: createGame(difficulty, puzzle, date) } };
     }
+    case 'retryDaily':
+      return retryDaily(state, action.today);
     case 'play':
       return play(state, action.mode, action.move);
     case 'newDay':

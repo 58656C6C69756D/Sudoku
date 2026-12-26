@@ -20,6 +20,10 @@ export function formatTime(totalSeconds: number): string {
 export const countMistakes = (errors: number) =>
   errors === 0 ? 'no mistakes' : errors === 1 ? '1 mistake' : `${errors} mistakes`;
 
+/** "Solved in 6:10 with 1 mistake", and how many tries it took if it was more than one. */
+export const describeSolve = (seconds: number, errors: number, tries: number) =>
+  `Solved in ${formatTime(seconds)} with ${countMistakes(errors)}${tries > 1 ? `, in ${tries} tries` : ''}`;
+
 export const countDays = (days: number) => (days === 1 ? '1 day' : `${days} days`);
 
 /** "Saturday, December 26" */

@@ -1,4 +1,5 @@
 import { getCalendars } from 'expo-localization';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { addDays, DailyResults, DateKey, fromDateKey, toDateKey } from '../game/daily';
@@ -17,6 +18,11 @@ type Props = {
   onChangeMonth: (month: DateKey) => void;
 };
 
+const HEADER = 44;
+const WEEKDAYS_ROW = 24;
+const MIN_WEEK = 34;
+const MAX_WEEK = 84;
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const firstOfMonth = (day: DateKey) => `${day.slice(0, 7)}-01`;
@@ -33,8 +39,13 @@ function weeksOf(month: DateKey, firstWeekday: number): (DateKey | null)[][] {
 
 export function Calendar({ month, today, selected, results, onSelect, onChangeMonth }: Props) {
   const theme = useTheme();
+  const [height, setHeight] = useState(0);
   // The phone counts weekdays from 1, which is Sunday.
   const firstWeekday = (getCalendars()[0]?.firstWeekday ?? 1) - 1;
+
+  const weeks = weeksOf(month, firstWeekday);
+  /** The weeks share the space there is, so that the month fits on the screen. */
+  const weekHeight = Math.max(MIN_WEEK, Math.min(MAX_WEEK, (height - HEADER - WEEKDAYS_ROW) / weeks.length));
 
   const move = (by: number) => {
     const date = fromDateKey(firstOfMonth(month));
@@ -43,7 +54,9 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
   };
 
   return (
-    <View>
+    <View
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+      style={{ flex: 1, minHeight: HEADER + WEEKDAYS_ROW + MIN_WEEK * weeks.length }}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>
           {formatMonth(fromDateKey(month))}
@@ -65,7 +78,7 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
           </Text>
         ))}
       </View>
-      {weeksOf(month, firstWeekday).map((week, w) => (
+      {weeks.map((week, w) => (
         <View key={w} style={styles.week}>
           {week.map((day, i) =>
             day ? (
@@ -74,6 +87,7 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
                 day={day}
                 today={today}
                 result={results[day]}
+                height={weekHeight}
                 selected={day === selected}
                 onPress={() => onSelect(day)}
               />
@@ -88,10 +102,10 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -10 },
+  header: { height: HEADER, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -10 },
   title: { fontSize: 20, fontWeight: '700' },
   arrows: { flexDirection: 'row' },
-  week: { flexDirection: 'row', marginTop: 4 },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '500', marginTop: 4 },
+  week: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '500', lineHeight: WEEKDAYS_ROW },
   blank: { flex: 1 },
 });

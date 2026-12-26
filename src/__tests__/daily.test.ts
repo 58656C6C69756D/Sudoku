@@ -11,7 +11,7 @@ import {
 
 const results = (days: Record<string, Medal>): DailyResults =>
   Object.fromEntries(
-    Object.entries(days).map(([day, medal]) => [day, { medal, errors: 0, seconds: 60, difficulty: 'hard' }]),
+    Object.entries(days).map(([day, medal]) => [day, { medal, errors: 0, seconds: 60, tries: 1, difficulty: 'hard' }]),
   );
 
 test.each(DAILY_DIFFICULTIES)('a day always has the same %s puzzle, and the next day has another', async (level) => {

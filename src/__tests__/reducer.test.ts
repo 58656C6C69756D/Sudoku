@@ -83,15 +83,34 @@ test.each([
   [3, 'bronze'],
 ])('a daily puzzle solved with %i mistakes gets %s', (errors, medal) => {
   const won = solve(makeErrors(daily, 'daily', errors), 'daily');
-  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, difficulty: 'master' } });
+  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, tries: 1, difficulty: 'master' } });
   expect(won.stats).toEqual(initialState.stats);
 });
 
-test('a fourth mistake fails the daily puzzle, with no second try that day', () => {
+test('a fourth mistake fails the daily puzzle, and no other can be started that day', () => {
   const failed = play(makeErrors(daily, 'daily', 3), 'daily', select(2), digit(1));
   expect(failed.games.daily!.status).toBe('failed');
   expect(failed.daily[day].medal).toBe('failed');
   expect(run(failed, { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles })).toBe(failed);
+});
+
+test('a retry starts with an empty board and adds to the mistakes and time', () => {
+  const failed = makeErrors(play(daily, 'daily', { type: 'tick' }, select(3), digit(6)), 'daily', 4);
+  const retried = run(failed, { type: 'retryDaily', today: day });
+  expect(retried.daily).toEqual({});
+  expect(retried.games.daily).toMatchObject({ status: 'playing', values: puzzle, errors: 4, tryErrors: 0, seconds: 1 });
+
+  const threeMore = makeErrors(retried, 'daily', 3);
+  expect(threeMore.games.daily!.status).toBe('playing');
+  expect(solve(threeMore, 'daily').daily[day]).toMatchObject({ medal: 'iron', errors: 7, seconds: 1, tries: 2 });
+  expect(makeErrors(retried, 'daily', 4).daily[day]).toMatchObject({ medal: 'failed', errors: 8, tries: 2 });
+  expect(run(retried, { type: 'newDay', today: '2026-12-27' }).daily[day].medal).toBe('failed');
+});
+
+test('only a failed puzzle from today can be retried', () => {
+  expect(run(daily, { type: 'retryDaily', today: day })).toBe(daily);
+  const failed = makeErrors(daily, 'daily', 4);
+  expect(run(failed, { type: 'retryDaily', today: '2026-12-27' })).toBe(failed);
 });
 
 test('a daily puzzle left unfinished fails when the next day comes', () => {
@@ -107,12 +126,12 @@ test('the daily puzzle and a classic game are kept apart', () => {
 });
 
 test('a save from version 0.1.0 is kept', () => {
-  const { date, errors, status, ...old } = play(classic, 'classic', select(2), digit(4)).games.classic!;
+  const { date, errors, tryErrors, tries, status, ...old } = play(classic, 'classic', select(2), digit(4)).games.classic!;
   const state = upgradeV1({
     game: { ...old, solved: false, hints: 1 },
     stats: classic.stats,
     settings: { showMistakes: false, highlightMatches: true, haptics: false },
   });
-  expect(state.games.classic).toEqual({ ...old, date: null, errors: 0, status: 'playing' });
+  expect(state.games.classic).toEqual({ ...old, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' });
   expect(state.settings).toEqual({ showMistakes: false, highlightMatches: true, vibration: 0 });
 });

@@ -10,14 +10,15 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have one try, until midnight.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have until midnight. A fourth mistake ends the try, but you can start the same puzzle again. Mistakes and time from every try count.
 
 | Medal | Result |
 | --- | --- |
 | Gold star | Solved with no mistakes |
 | Silver sparkle | Solved with 1 mistake |
 | Bronze check | Solved with 2 or 3 mistakes |
-| Broken in two | A fourth mistake, or started and not finished that day |
+| Iron ring | Solved with 4 or more mistakes, which takes at least one retry |
+| Broken in two | Started and not solved that day |
 
 The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
 

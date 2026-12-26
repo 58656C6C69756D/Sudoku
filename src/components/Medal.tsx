@@ -1,11 +1,11 @@
-import Svg, { G, Path, Polygon } from 'react-native-svg';
+import Svg, { Circle, G, Path, Polygon } from 'react-native-svg';
 
 import type { DailyDifficulty, Medal as MedalType } from '../game/daily';
 
 /**
  * The outline shows the level: a disc for hard, a hexagon for expert and a dark-faced burst for
  * master. The metal and the sign on it show the result: a gold star, a silver sparkle, a bronze
- * check, or gray and broken in two. So neither depends on seeing color.
+ * check, an iron ring, or gray and broken in two. So neither depends on seeing color.
  */
 type Props = { medal: MedalType; difficulty: DailyDifficulty; size: number; ribbon?: boolean };
 
@@ -43,6 +43,7 @@ const METALS = {
   gold: { rim: '#F5B921', shade: '#DE9C08', face: '#FFDF7E', sign: '#8A5A00', bright: '#FFCF45' },
   silver: { rim: '#AEB7C4', shade: '#929DAD', face: '#E6EAF0', sign: '#4C5768', bright: '#E3E9F2' },
   bronze: { rim: '#CB8250', shade: '#AF6737', face: '#EFBD96', sign: '#6B3413', bright: '#F0A776' },
+  iron: { rim: '#6C7484', shade: '#565D6C', face: '#A9B0BD', sign: '#343A46', bright: '#A9B0BD' },
 };
 const MASTER_FACE = '#23242E';
 
@@ -68,6 +69,7 @@ function Sign({ medal, color }: { medal: keyof typeof METALS; color: string }) {
       />
     );
   }
+  if (medal === 'iron') return <Circle cx={C} cy={C} r={8.5} fill="none" stroke={color} strokeWidth={5} />;
   const points = medal === 'gold' ? STAR : SPARKLE;
   return <Polygon points={points} fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />;
 }

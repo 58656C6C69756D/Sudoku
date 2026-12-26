@@ -10,7 +10,7 @@ import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
-import { countDays, countMistakes, DIFFICULTY_NAMES, formatTime } from '../format';
+import { countDays, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
 import { currentStreak, MAX_ERRORS } from '../game/daily';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
@@ -86,7 +86,8 @@ export default function GameScreen() {
       <View style={{ width: boardSize }}>
         <View style={styles.status}>
           <Text style={[styles.mistakes, { color: theme.muted }]}>
-            {mode === 'daily' ? `Mistakes ${Math.min(game.errors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
+            {mode === 'daily' ? `Mistakes ${Math.min(game.tryErrors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
+            {game.tries > 1 ? `\n${game.errors} in total` : ''}
           </Text>
           <Text
             accessibilityLabel={`Time ${formatTime(game.seconds)}`}
@@ -128,7 +129,7 @@ export default function GameScreen() {
 }
 
 function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
-  const { state, today } = useAppState();
+  const { state, dispatch, today } = useAppState();
   const game = state.games[mode];
   if (!game) return null;
 
@@ -136,14 +137,14 @@ function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
   const result = game.date === null ? undefined : state.daily[game.date];
   let title = 'Solved';
   let message: string;
+  const canRetry = game.status === 'failed' && game.date === today;
   if (result?.medal === 'failed') {
     title = 'Not solved';
-    message =
-      game.errors > MAX_ERRORS
-        ? 'That was your fourth mistake. A new puzzle comes tomorrow.'
-        : 'The day ended before you finished. A new puzzle is ready.';
+    message = canRetry
+      ? `That was your fourth mistake. You can try again until midnight, but your ${game.errors} mistakes still count.`
+      : 'The day ended before you solved it. A new puzzle is ready.';
   } else if (result) {
-    message = `${time} with ${countMistakes(game.errors)}. Your streak is ${countDays(currentStreak(state.daily, today))}.`;
+    message = `${describeSolve(game.seconds, game.errors, game.tries)}. Your streak is ${countDays(currentStreak(state.daily, today))}.`;
   } else {
     const best = state.stats[game.difficulty].bestSeconds ?? game.seconds;
     message =
@@ -165,7 +166,8 @@ function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
         ) : null
       }
       onClose={() => router.back()}>
-      <Button label="Done" onPress={() => router.back()} />
+      {canRetry ? <Button label="Try again" onPress={() => dispatch({ type: 'retryDaily', today })} /> : null}
+      <Button kind={canRetry ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
     </Dialog>
   );
 }
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 24, paddingHorizontal: MARGIN },
   sideBySide: { flexDirection: 'row', justifyContent: 'center', gap: MARGIN * 2 },
   status: { flexDirection: 'row', alignItems: 'center' },
-  mistakes: { flex: 1, fontSize: 14, paddingLeft: 4 },
+  mistakes: { flex: 1, fontSize: 14, lineHeight: 18, paddingLeft: 4 },
   time: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pause: { flex: 1, alignItems: 'flex-end', marginRight: -10 },
   controls: { gap: 12 },

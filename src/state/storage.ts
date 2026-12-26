@@ -8,7 +8,7 @@ const V1_KEY = 'sudoku/v1';
 
 /** What version 0.1.0 saved. */
 type V1State = {
-  game: (Omit<Game, 'date' | 'errors' | 'status'> & { solved: boolean; hints: number }) | null;
+  game: (Omit<Game, 'date' | 'errors' | 'tryErrors' | 'tries' | 'status'> & { solved: boolean; hints: number }) | null;
   stats: AppState['stats'];
   settings: Omit<Settings, 'vibration'> & { haptics: boolean };
 };
@@ -18,7 +18,7 @@ export function upgradeV1({ game, stats, settings }: V1State): AppState {
   let classic: Game | null = null;
   if (game && !game.solved) {
     const { solved, hints, ...rest } = game;
-    classic = { ...rest, date: null, errors: 0, status: 'playing' };
+    classic = { ...rest, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' };
   }
   return {
     ...initialState,

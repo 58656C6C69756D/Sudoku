@@ -36,7 +36,7 @@ export function MedalCollection({ results }: { results: DailyResults }) {
                 accessibilityLabel={`${DIFFICULTY_NAMES[difficulty]}, ${MEDAL_NAMES[medal]}: ${count}`}
                 style={styles.medal}>
                 <View style={{ opacity: count ? 1 : 0.25 }}>
-                  <Medal medal={medal} difficulty={difficulty} size={44} />
+                  <Medal medal={medal} difficulty={difficulty} size={40} />
                 </View>
                 <Text style={[styles.count, { color: count ? theme.ink : theme.muted }]}>{count}</Text>
               </View>
@@ -51,7 +51,7 @@ export function MedalCollection({ results }: { results: DailyResults }) {
 const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  line: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   name: { flex: 1.1, fontSize: 15, lineHeight: 20, paddingRight: 8 },
   level: { flex: 1, textAlign: 'center', fontSize: 13, fontWeight: '500', paddingBottom: 8 },
   medal: { flex: 1, alignItems: 'center', gap: 2 },

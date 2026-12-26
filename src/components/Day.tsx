@@ -11,16 +11,20 @@ type Props = {
   today: DateKey;
   result: DailyResult | undefined;
   selected?: boolean;
+  /** The height it has to fit in. */
+  height?: number;
   /** Without this, the day is only a picture. */
   onPress?: () => void;
 };
 
-const MARK = 34;
+/** Room for the number and the space around it. */
+const REST = 20;
 
 /** One day of the calendar: its medal, or an empty circle, over its number. */
-export function Day({ day, today, result, selected = false, onPress }: Props) {
+export function Day({ day, today, result, selected = false, height = 56, onPress }: Props) {
   const theme = useTheme();
   const date = fromDateKey(day);
+  const mark = Math.max(16, Math.min(42, height - REST));
   const isToday = day === today;
   const future = day > today;
   const status = result ? `${DIFFICULTY_NAMES[result.difficulty]}, ${MEDAL_NAMES[result.medal]}` : future ? 'not open yet' : isToday ? 'today' : 'not played';
@@ -33,13 +37,13 @@ export function Day({ day, today, result, selected = false, onPress }: Props) {
       accessibilityState={{ selected, disabled: future }}
       disabled={!onPress || future}
       onPress={onPress}
-      style={[styles.day, selected && { backgroundColor: theme.pressed }]}>
+      style={[styles.day, { height }, selected && { backgroundColor: theme.pressed }]}>
       {result ? (
-        <Medal medal={result.medal} difficulty={result.difficulty} size={MARK} />
+        <Medal medal={result.medal} difficulty={result.difficulty} size={mark} />
       ) : (
         <View
           style={[
-            styles.empty,
+            { width: mark - 4, height: mark - 4, borderRadius: mark / 2, margin: 2 },
             isToday
               ? { borderWidth: 2, borderColor: theme.accent }
               : { backgroundColor: future ? 'transparent' : theme.line },
@@ -61,7 +65,6 @@ export function Day({ day, today, result, selected = false, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  day: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 5, borderRadius: 12 },
-  empty: { width: MARK - 4, height: MARK - 4, borderRadius: MARK / 2, margin: 2 },
-  number: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  day: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 12 },
+  number: { fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
 });
