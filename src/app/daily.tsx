@@ -1,10 +1,11 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { Calendar } from '../components/Calendar';
+import { Flame } from '../components/Flame';
 import { useLevelLooks } from '../components/levels';
 import { Medal } from '../components/Medal';
 import { countMistakes, describeSolve, DIFFICULTY_NAMES, formatDay, formatTime } from '../format';
@@ -14,16 +15,19 @@ import {
   DateKey,
   fromDateKey,
   generateDailyPuzzle,
+  streakDays,
 } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
-import { isInProgress } from '../state/reducer';
+import { isInProgress, resultsToShow } from '../state/reducer';
 import { useTheme } from '../theme';
 
 const openOverview = () => router.push('/overview');
 
 export default function DailyScreen() {
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   const { state, today } = useAppState();
+  const streak = streakDays(state.daily, today);
   /** Null follows today, also when the date changes while this is open. */
   const [picked, setPicked] = useState<DateKey | null>(null);
   const [month, setMonth] = useState(today);
@@ -40,56 +44,57 @@ export default function DailyScreen() {
         month={month}
         today={today}
         selected={selected}
-        results={state.daily}
+        results={resultsToShow(state, today)}
+        streak={streak}
         onSelect={(day) => setPicked(day === today ? null : day)}
-        onChangeMonth={setMonth}
-      />
+        onChangeMonth={setMonth}>
+        <Flame streak={streak.length} lit={streak[0] === today} size={36} moving={focused} />
+      </Calendar>
       <DayPanel day={selected} />
     </ScrollView>
   );
 }
 
-/** What happened on a day, or the way into today's puzzle. */
+/** What happened on a day, and the way into its puzzle. Past days can still be solved, for a medal. */
 function DayPanel({ day }: { day: DateKey }) {
   const theme = useTheme();
   const { state, dispatch, today } = useAppState();
   const [creating, setCreating] = useState(false);
   const [level, setLevel] = useState<DailyDifficulty>('hard');
-  const result = state.daily[day];
-  const game = state.games.daily;
-  const playing = isInProgress(game) && game.date === day;
-  const failed = result?.medal === 'failed';
-  const canRetry = failed && day === today;
-  const choosing = day === today && !result && !playing;
+  const isToday = day === today;
+  const result = resultsToShow(state, today)[day];
+  const game = state.games[day];
+  const playing = isInProgress(game);
+  const solved = result !== undefined && result.medal !== 'failed';
+  const failed = !playing && result?.medal === 'failed';
+  const choosing = !result && !playing;
 
   const play = async () => {
-    if (canRetry) dispatch({ type: 'retryDaily', today });
-    if (choosing) {
+    if (!playing) {
       setCreating(true);
-      const puzzle = await generateDailyPuzzle(day, level);
-      dispatch({ type: 'startDaily', date: day, difficulty: level, puzzle });
+      const difficulty = result?.difficulty ?? level;
+      const puzzle = await generateDailyPuzzle(day, difficulty);
+      dispatch({ type: 'startDaily', date: day, difficulty, puzzle });
       setCreating(false);
     }
-    router.push('/game?mode=daily');
+    router.push(`/game?id=${day}`);
   };
 
   let detail: string;
-  if (failed) {
-    const mistakes = countMistakes(result.errors);
-    detail = canRetry
-      ? `${DIFFICULTY_NAMES[result.difficulty]}, ${mistakes}. They still count if you try again.`
-      : `${DIFFICULTY_NAMES[result.difficulty]}. Not solved, ${mistakes}`;
-  } else if (result) {
-    detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result.seconds, result.errors, result.tries)}`;
-  } else if (playing) {
+  if (playing) {
     detail = `${DIFFICULTY_NAMES[game.difficulty]}. ${formatTime(game.seconds)} played, ${countMistakes(game.errors)}`;
-  } else if (choosing) detail = 'Solve it before midnight.';
-  else detail = 'Not played';
+  } else if (failed) {
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}, ${countMistakes(result.errors)}. They still count if you try again.`;
+  } else if (solved) {
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result.seconds, result.errors, result.tries)}`;
+    if (!result.onTime) detail += '. Solved late, so not part of a streak.';
+  } else if (isToday) detail = 'Solve it before midnight for your streak.';
+  else detail = 'It counts for a medal, but not for your streak.';
 
   let action: string | null = null;
   if (creating) action = 'Making the puzzle…';
-  else if (canRetry) action = 'Try again';
   else if (playing) action = 'Continue';
+  else if (failed) action = 'Try again';
   else if (choosing) action = `Play ${DIFFICULTY_NAMES[level].toLowerCase()}`;
 
   return (
@@ -98,7 +103,7 @@ function DayPanel({ day }: { day: DateKey }) {
         {result ? <Medal medal={result.medal} difficulty={result.difficulty} size={88} ribbon /> : null}
         <View style={styles.text}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>
-            {day === today ? 'Today' : formatDay(fromDateKey(day))}
+            {isToday ? 'Today' : formatDay(fromDateKey(day))}
           </Text>
           <Text style={[styles.detail, { color: theme.muted }]}>{detail}</Text>
         </View>

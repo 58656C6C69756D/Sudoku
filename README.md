@@ -4,13 +4,15 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 
 - Five levels, from easy to master, with practically endless puzzles. It works offline.
 - Every puzzle has one solution and can be solved without guessing.
-- A daily puzzle with medals, streaks and a calendar.
+- A daily puzzle with medals, a calendar and an animated streak.
+- An Android home screen widget with your streak, today's puzzle and the last seven days.
 - Notes, undo, mistake marking, a timer you can pause, and best times.
-- Your game is saved as you play. Light and dark themes follow the phone.
+- Up to three games saved to continue, plus the daily puzzles.
+- A light or dark theme, which follows the phone unless you choose one.
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have until midnight. A fourth mistake ends the try, but you can start the same puzzle again. Mistakes and time from every try count.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. A fourth mistake ends the try, but you can start the same puzzle again. Mistakes and time from every try count.
 
 | Medal | Result |
 | --- | --- |
@@ -18,11 +20,11 @@ Choose hard, expert or master each day. Everyone who picks the same level that d
 | Silver sparkle | Solved with 1 mistake |
 | Bronze check | Solved with 2 or 3 mistakes |
 | Iron ring | Solved with 4 or more mistakes, which takes at least one retry |
-| Broken in two | Started and not solved that day |
+| Broken in two | Failed, or started on an earlier day and not solved yet |
 
 The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
 
-Days you never started have no medal. A streak counts days solved in a row, whichever medal you got.
+You can play the puzzles of past days at any time and earn their medals. A streak counts days in a row, whichever medal you got, but only if you solved each puzzle on its own day.
 
 ## Run it
 
@@ -33,7 +35,7 @@ npm install
 npm start
 ```
 
-Install Expo Go on your phone and scan the QR code that appears. The phone and computer have to be on the same network.
+Install Expo Go on your phone and scan the QR code that appears. The phone and computer have to be on the same network. Expo Go doesn't have the widget.
 
 ## Install it on Android
 
@@ -70,6 +72,7 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 - `src/game`: the puzzle generator, the solver and the daily puzzle's medals and streaks. It has no user interface code.
 - `src/state`: the rules of play, statistics, settings and saving.
+- `src/widget`: the Android home screen widget.
 - `src/components` and `src/app`: the board, controls and screens.
 
 ## How the levels work

@@ -10,11 +10,12 @@ import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
-import { countDays, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
-import { currentStreak, MAX_ERRORS } from '../game/daily';
+import { StreakCelebration } from '../components/StreakCelebration';
+import { describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
+import { currentStreak, DailyDifficulty, MAX_ERRORS } from '../game/daily';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
-import type { Mode, Move } from '../state/reducer';
+import type { Game, GameId, Move } from '../state/reducer';
 import { useTheme } from '../theme';
 
 const MARGIN = 12;
@@ -27,16 +28,17 @@ export default function GameScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const mode: Mode = useLocalSearchParams<{ mode?: string }>().mode === 'daily' ? 'daily' : 'classic';
-  const { state, dispatch } = useAppState();
+  const id = useLocalSearchParams<{ id?: string }>().id ?? '';
+  const { state, dispatch, today } = useAppState();
   const { settings } = state;
-  const game = state.games[mode];
+  const game: Game | undefined = state.games[id];
+  const isDaily = game?.date != null;
   const [paused, setPaused] = useState(false);
 
-  const ended = game !== null && game.status !== 'playing';
+  const ended = game !== undefined && game.status !== 'playing';
   const running = focused && !paused && !ended;
 
-  const play = useCallback((move: Move) => dispatch({ type: 'play', mode, move }), [dispatch, mode]);
+  const play = useCallback((move: Move) => dispatch({ type: 'play', id, move, today }), [dispatch, id, today]);
   const select = useCallback((cell: number) => play({ type: 'select', cell }), [play]);
 
   useEffect(() => {
@@ -81,12 +83,12 @@ export default function GameScreen() {
         sideBySide && styles.sideBySide,
         { paddingBottom: insets.bottom + MARGIN },
       ]}>
-      <Stack.Screen options={{ title: mode === 'daily' ? `Daily, ${level.toLowerCase()}` : level }} />
+      <Stack.Screen options={{ title: isDaily ? `Daily, ${level.toLowerCase()}` : level }} />
 
       <View style={{ width: boardSize }}>
         <View style={styles.status}>
           <Text style={[styles.mistakes, { color: theme.muted }]}>
-            {mode === 'daily' ? `Mistakes ${Math.min(game.tryErrors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
+            {isDaily ? `Mistakes ${Math.min(game.tryErrors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
             {game.tries > 1 ? `\n${game.errors} in total` : ''}
           </Text>
           <Text
@@ -106,7 +108,7 @@ export default function GameScreen() {
         <Board
           game={game}
           // The daily puzzle counts mistakes, so it always shows them.
-          showMistakes={settings.showMistakes || mode === 'daily'}
+          showMistakes={settings.showMistakes || isDaily}
           highlightMatches={settings.highlightMatches}
           maxSize={boardSize}
           paused={paused}
@@ -123,28 +125,25 @@ export default function GameScreen() {
         ) : null}
       </View>
 
-      <EndDialog mode={mode} visible={ended && focused} />
+      <EndDialog id={id} visible={ended && focused} />
     </ScrollView>
   );
 }
 
-function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
+function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   const { state, dispatch, today } = useAppState();
-  const game = state.games[mode];
+  const game: Game | undefined = state.games[id];
   if (!game) return null;
 
   const time = formatTime(game.seconds);
   const result = game.date === null ? undefined : state.daily[game.date];
   let title = 'Solved';
   let message: string;
-  const canRetry = game.status === 'failed' && game.date === today;
   if (result?.medal === 'failed') {
     title = 'Not solved';
-    message = canRetry
-      ? `That was your fourth mistake. You can try again until midnight, but your ${game.errors} mistakes still count.`
-      : 'The day ended before you solved it. A new puzzle is ready.';
+    message = `That was your fourth mistake. You can try again, but your ${game.errors} mistakes still count.`;
   } else if (result) {
-    message = `${describeSolve(game.seconds, game.errors, game.tries)}. Your streak is ${countDays(currentStreak(state.daily, today))}.`;
+    message = `${describeSolve(game.seconds, game.errors, game.tries)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
   } else {
     const best = state.stats[game.difficulty].bestSeconds ?? game.seconds;
     message =
@@ -152,6 +151,13 @@ function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
         ? `${time}, your best ${DIFFICULTY_NAMES[game.difficulty].toLowerCase()} time.`
         : `${time}. Your best is ${formatTime(best)}.`;
   }
+
+  const failedDate = game.status === 'failed' ? game.date : null;
+  const retry = () => {
+    if (failedDate === null) return;
+    // Only startDaily sets a date, and it takes only the daily levels.
+    dispatch({ type: 'startDaily', date: failedDate, difficulty: game.difficulty as DailyDifficulty, puzzle: game });
+  };
 
   return (
     <Dialog
@@ -166,8 +172,9 @@ function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
         ) : null
       }
       onClose={() => router.back()}>
-      {canRetry ? <Button label="Try again" onPress={() => dispatch({ type: 'retryDaily', today })} /> : null}
-      <Button kind={canRetry ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
+      {result?.onTime ? <StreakCelebration streak={currentStreak(state.daily, today)} /> : null}
+      {failedDate ? <Button label="Try again" onPress={retry} /> : null}
+      <Button kind={failedDate ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
     </Dialog>
   );
 }

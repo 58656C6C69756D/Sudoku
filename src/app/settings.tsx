@@ -1,12 +1,13 @@
+import Feather from '@expo/vector-icons/Feather';
 import Slider from '@react-native-community/slider';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
-import type { Settings, Vibration } from '../state/reducer';
+import type { Settings, ThemeSetting, Vibration } from '../state/reducer';
 import { useTheme } from '../theme';
 
 const SWITCHES: { setting: 'showMistakes' | 'highlightMatches'; title: string; detail: string }[] = [
@@ -24,6 +25,12 @@ const SWITCHES: { setting: 'showMistakes' | 'highlightMatches'; title: string; d
 
 /** In a browser, a switch that is on has its own thumb color, which is green unless it's set. */
 const WEB_SWITCH = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {};
+
+const THEME_CHOICES: { value: ThemeSetting; name: string; icon: 'sun' | 'smartphone' | 'moon' }[] = [
+  { value: 'light', name: 'Light', icon: 'sun' },
+  { value: 'system', name: 'System', icon: 'smartphone' },
+  { value: 'dark', name: 'Dark', icon: 'moon' },
+];
 
 const VIBRATION_NAMES = ['Off', 'Light', 'Medium', 'Strong'];
 
@@ -45,6 +52,30 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={[styles.group, { backgroundColor: theme.surface }]}>
+        <View style={[styles.theme, { borderBottomColor: theme.line }]}>
+          <Text style={[styles.title, { color: theme.ink }]}>Theme</Text>
+          <View accessibilityRole="radiogroup" style={[styles.choices, { backgroundColor: theme.pressed }]}>
+            {THEME_CHOICES.map(({ value, name, icon }) => {
+              const chosen = value === settings.theme;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={name}
+                  accessibilityState={{ checked: chosen }}
+                  onPress={() => change({ theme: value })}
+                  style={[styles.choice, chosen && { backgroundColor: theme.ink }]}>
+                  <Feather name={icon} size={16} color={chosen ? theme.background : theme.muted} />
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={[styles.choiceName, { color: chosen ? theme.background : theme.ink }]}>
+                    {name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         {SWITCHES.map(({ setting, title, detail }) => (
           <View key={setting} style={[styles.row, { borderBottomColor: theme.line }]}>
             <View style={styles.text}>
@@ -118,6 +149,18 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  theme: { paddingVertical: 16, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  choices: { flexDirection: 'row', borderRadius: 24, padding: 4 },
+  choice: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 20,
+  },
+  choiceName: { fontSize: 15, fontWeight: '600' },
   text: { flex: 1 },
   title: { fontSize: 17, fontWeight: '600' },
   detail: { fontSize: 14, lineHeight: 20, marginTop: 2 },

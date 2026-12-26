@@ -2,8 +2,11 @@ import { DailyDifficulty, DailyResults, DateKey, MAX_ERRORS, medalForErrors } fr
 import { DIFFICULTIES, Difficulty, Puzzle } from '../game/generator';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 
-/** A classic game and the daily puzzle can be in progress at the same time. */
-export type Mode = 'classic' | 'daily';
+/** A daily puzzle's id is its date. Other games get one that isn't a date. */
+export type GameId = string;
+
+/** How many classic games can wait to be continued. */
+export const MAX_CLASSIC_GAMES = 3;
 
 type CellChange = { cell: number; value: number; notes: number };
 
@@ -32,10 +35,17 @@ export type Stats = Record<Difficulty, DifficultyStats>;
 
 /** 0 is off, then light, medium and strong. */
 export type Vibration = 0 | 1 | 2 | 3;
-export type Settings = { showMistakes: boolean; highlightMatches: boolean; vibration: Vibration };
+export type ThemeSetting = 'light' | 'system' | 'dark';
+export type Settings = {
+  showMistakes: boolean;
+  highlightMatches: boolean;
+  vibration: Vibration;
+  theme: ThemeSetting;
+};
 
 export type AppState = {
-  games: Record<Mode, Game | null>;
+  /** Games in progress, oldest first. A finished one stays until the next game starts. */
+  games: Record<GameId, Game>;
   daily: DailyResults;
   stats: Stats;
   settings: Settings;
@@ -51,11 +61,9 @@ export type Move =
 
 export type Action =
   | { type: 'restore'; state: AppState }
-  | { type: 'startClassic'; difficulty: Difficulty; puzzle: Puzzle }
+  | { type: 'startClassic'; id: GameId; difficulty: Difficulty; puzzle: Puzzle; replaces?: GameId }
   | { type: 'startDaily'; date: DateKey; difficulty: DailyDifficulty; puzzle: Puzzle }
-  | { type: 'retryDaily'; today: DateKey }
-  | { type: 'play'; mode: Mode; move: Move }
-  | { type: 'newDay'; today: DateKey }
+  | { type: 'play'; id: GameId; move: Move; today: DateKey }
   | { type: 'changeSettings'; settings: Partial<Settings> }
   | { type: 'resetStats' };
 
@@ -63,13 +71,30 @@ const emptyStats = () =>
   Object.fromEntries(DIFFICULTIES.map((level) => [level, { solved: 0, bestSeconds: null }])) as Stats;
 
 export const initialState: AppState = {
-  games: { classic: null, daily: null },
+  games: {},
   daily: {},
   stats: emptyStats(),
-  settings: { showMistakes: true, highlightMatches: true, vibration: 1 },
+  settings: { showMistakes: true, highlightMatches: true, vibration: 2, theme: 'system' },
 };
 
-export const isInProgress = (game: Game | null): game is Game => game?.status === 'playing';
+export const isInProgress = (game: Game | undefined): game is Game => game?.status === 'playing';
+
+/** The classic games to continue, newest first. */
+export const classicGames = ({ games }: AppState): [GameId, Game][] =>
+  Object.entries(games)
+    .filter(([, game]) => game.date === null && isInProgress(game))
+    .reverse();
+
+/** The results with past puzzles that were started but not solved, which count as not solved until they are. */
+export function resultsToShow({ games, daily }: AppState, today: DateKey): DailyResults {
+  const shown = { ...daily };
+  for (const { date, difficulty, errors, seconds, tries, status } of Object.values(games)) {
+    if (date === null || date >= today || status !== 'playing') continue;
+    // Only startDaily sets a date, and it takes only the daily levels.
+    shown[date] = { medal: 'failed', errors, seconds, tries, onTime: false, difficulty: difficulty as DailyDifficulty };
+  }
+  return shown;
+}
 
 function createGame(difficulty: Difficulty, { puzzle, solution }: Puzzle, date: DateKey | null): Game {
   return {
@@ -164,14 +189,14 @@ function statusOf(game: Game): Game['status'] {
   return game.values.every((value, cell) => value === game.solution[cell]) ? 'solved' : 'playing';
 }
 
-/** Ends a game and records it: a medal for the daily puzzle, or statistics for a classic game. */
-function finish(state: AppState, mode: Mode, finished: Game): AppState {
+/** Ends a game and records it: a medal for a daily puzzle, or statistics for a classic game. */
+function finish(state: AppState, id: GameId, finished: Game, today: DateKey): AppState {
   const { date, difficulty, errors, seconds, tries, status } = finished;
-  const games = { ...state.games, [mode]: { ...finished, selected: null } };
+  const games = { ...state.games, [id]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
-    // Only startDaily sets a date, and it takes only the daily levels.
-    const result = { medal, errors, seconds, tries, difficulty: difficulty as DailyDifficulty };
+    const onTime = status === 'solved' && date === today;
+    const result = { medal, errors, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
     return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
   const { solved, bestSeconds } = state.stats[difficulty];
@@ -179,54 +204,49 @@ function finish(state: AppState, mode: Mode, finished: Game): AppState {
   return { ...state, games, stats: { ...state.stats, [difficulty]: { solved: solved + 1, bestSeconds: best } } };
 }
 
-function play(state: AppState, mode: Mode, move: Move): AppState {
-  const before = state.games[mode];
+function play(state: AppState, id: GameId, move: Move, today: DateKey): AppState {
+  const before = state.games[id];
   if (!isInProgress(before)) return state;
   const game = applyMove(before, move);
   if (game === before) return state;
   const status = statusOf(game);
-  if (status !== 'playing') return finish(state, mode, { ...game, status });
-  return { ...state, games: { ...state.games, [mode]: game } };
+  if (status !== 'playing') return finish(state, id, { ...game, status }, today);
+  return { ...state, games: { ...state.games, [id]: game } };
 }
 
-/** A daily puzzle that was started but not solved by the end of its day has failed. */
-function endPastDaily(state: AppState, today: DateKey): AppState {
-  const game = state.games.daily;
-  if (!isInProgress(game) || game.date === null || game.date >= today) return state;
-  return finish(state, 'daily', { ...game, status: 'failed' });
+const withoutFinished = (games: AppState['games']) =>
+  Object.fromEntries(Object.entries(games).filter(([, game]) => isInProgress(game)));
+
+/** Starts a day's puzzle, or starts it over after it failed. Mistakes and time from failed tries still count. */
+function startDaily(state: AppState, date: DateKey, difficulty: DailyDifficulty, puzzle: Puzzle): AppState {
+  const { [date]: previous, ...daily } = state.daily;
+  if (isInProgress(state.games[date]) || (previous && previous.medal !== 'failed')) return state;
+  const game = createGame(difficulty, puzzle, date);
+  if (previous) {
+    game.errors = previous.errors;
+    game.seconds = previous.seconds;
+    game.tries = previous.tries + 1;
+  }
+  return { ...state, daily, games: { ...withoutFinished(state.games), [date]: game } };
 }
 
-/** Clears the board for another try at today's failed puzzle. Its mistakes and time still count. */
-function retryDaily(state: AppState, today: DateKey): AppState {
-  const failed = state.games.daily;
-  if (failed?.status !== 'failed' || failed.date !== today) return state;
-  const { [today]: _, ...daily } = state.daily;
-  const { errors, seconds, tries } = failed;
-  const game = { ...createGame(failed.difficulty, failed, today), errors, seconds, tries: tries + 1 };
-  return { ...state, daily, games: { ...state.games, daily: game } };
+function startClassic(state: AppState, action: Extract<Action, { type: 'startClassic' }>): AppState {
+  const games = withoutFinished(state.games);
+  if (action.replaces) delete games[action.replaces];
+  games[action.id] = createGame(action.difficulty, action.puzzle, null);
+  return { ...state, games };
 }
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'restore':
       return action.state;
-    case 'startClassic': {
-      const classic = createGame(action.difficulty, action.puzzle, null);
-      return { ...state, games: { ...state.games, classic } };
-    }
-    case 'startDaily': {
-      const { date, difficulty, puzzle } = action;
-      // There is one puzzle a day, though it can be retried.
-      if (state.daily[date] || state.games.daily?.date === date) return state;
-      const ended = endPastDaily(state, date);
-      return { ...ended, games: { ...ended.games, daily: createGame(difficulty, puzzle, date) } };
-    }
-    case 'retryDaily':
-      return retryDaily(state, action.today);
+    case 'startClassic':
+      return startClassic(state, action);
+    case 'startDaily':
+      return startDaily(state, action.date, action.difficulty, action.puzzle);
     case 'play':
-      return play(state, action.mode, action.move);
-    case 'newDay':
-      return endPastDaily(state, action.today);
+      return play(state, action.id, action.move, action.today);
     case 'changeSettings':
       return { ...state, settings: { ...state.settings, ...action.settings } };
     case 'resetStats':

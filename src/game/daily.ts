@@ -12,6 +12,8 @@ export type DailyResult = {
   errors: number;
   seconds: number;
   tries: number;
+  /** Solved on the day itself. Only these days count for the streak. */
+  onTime: boolean;
   difficulty: DailyDifficulty;
 };
 export type DailyResults = Record<DateKey, DailyResult>;
@@ -63,22 +65,28 @@ export function medalForErrors(errors: number): Medal {
   return errors <= MAX_ERRORS ? 'bronze' : 'iron';
 }
 
-const isSolved = (result: DailyResult | undefined) => result !== undefined && result.medal !== 'failed';
+const countsForStreak = (result: DailyResult | undefined) =>
+  result !== undefined && result.onTime && result.medal !== 'failed';
 
-/** Days solved in a row up to today. A puzzle still to be solved today doesn't break the streak. */
-export function currentStreak(results: DailyResults, today: DateKey): number {
-  let day = results[today] ? today : addDays(today, -1);
-  let streak = 0;
-  for (; isSolved(results[day]); day = addDays(day, -1)) streak++;
-  return streak;
+/**
+ * The days solved in a row up to today, latest first. Until today's puzzle is solved, the streak
+ * is the one that ended yesterday.
+ */
+export function streakDays(results: DailyResults, today: DateKey): DateKey[] {
+  const days: DateKey[] = [];
+  let day = countsForStreak(results[today]) ? today : addDays(today, -1);
+  for (; countsForStreak(results[day]); day = addDays(day, -1)) days.push(day);
+  return days;
 }
+
+export const currentStreak = (results: DailyResults, today: DateKey) => streakDays(results, today).length;
 
 export function bestStreak(results: DailyResults): number {
   let best = 0;
   let streak = 0;
   let previous: DateKey | null = null;
   for (const day of Object.keys(results).sort()) {
-    if (!isSolved(results[day])) continue;
+    if (!countsForStreak(results[day])) continue;
     streak = previous !== null && addDays(previous, 1) === day ? streak + 1 : 1;
     best = Math.max(best, streak);
     previous = day;
