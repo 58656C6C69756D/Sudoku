@@ -1,5 +1,5 @@
 import { DailyDifficulty, DailyResults, DateKey, HINT_COST, MAX_ERRORS, medalForErrors } from '../game/daily';
-import { DIFFICULTIES, Difficulty, Puzzle } from '../game/generator';
+import { DIFFICULTIES, Difficulty, Puzzle } from '../game/puzzles';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 import type { ColorName } from '../theme';
 

@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DailyResult, DateKey, MAX_ERRORS } from '../game/daily';
-import { AppState, Game, initialState, Settings, Stats } from './reducer';
+import type { Difficulty } from '../game/puzzles';
+import { AppState, DifficultyStats, Game, initialState, Settings, Stats } from './reducer';
 
 /** Change this key if the saved shape changes in a way that older saves don't fit. */
 const KEY = 'sudoku/v3';
@@ -32,11 +33,21 @@ const withHearts = (games: AppState['games']): AppState['games'] =>
     }),
   );
 
-const complete = (state: Partial<AppState>, stats: Partial<Stats>, settings: Partial<Settings>): AppState => ({
+/** Before 0.5.0 there were levels called easy and medium. Both became normal, and only medium's statistics carry over. */
+const renamed: Record<string, Difficulty> = { easy: 'normal', medium: 'normal' };
+
+const withLevels = (games: AppState['games']): AppState['games'] =>
+  Object.fromEntries(
+    Object.entries(games).map(([id, game]) => [id, { ...game, difficulty: renamed[game.difficulty] ?? game.difficulty }]),
+  );
+
+type OldStats = Partial<Stats> & { medium?: DifficultyStats };
+
+const complete = (state: Partial<AppState>, { medium, ...stats }: OldStats, settings: Partial<Settings>): AppState => ({
   ...initialState,
   ...state,
-  games: withHearts(state.games ?? {}),
-  stats: { ...initialState.stats, ...stats },
+  games: withLevels(withHearts(state.games ?? {})),
+  stats: { ...initialState.stats, ...(medium && { normal: medium }), ...stats },
   settings: { ...initialState.settings, ...settings },
 });
 
@@ -57,13 +68,12 @@ export function upgradeV2({ games: old, daily, stats, settings }: V2State): AppS
   return complete({ games, daily: Object.fromEntries(results) }, stats, { vibration: settings.vibration });
 }
 
+export const readV3 = (state: AppState): AppState => complete(state, state.stats, state.settings);
+
 export async function loadState(): Promise<AppState> {
   try {
     const saved = await AsyncStorage.getItem(KEY);
-    if (saved) {
-      const state = JSON.parse(saved) as AppState;
-      return complete(state, state.stats, state.settings);
-    }
+    if (saved) return readV3(JSON.parse(saved) as AppState);
     const v2 = await AsyncStorage.getItem(V2_KEY);
     if (v2) return upgradeV2(JSON.parse(v2) as V2State);
     const v1 = await AsyncStorage.getItem(V1_KEY);

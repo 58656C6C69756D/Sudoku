@@ -1,4 +1,4 @@
-import { generatePuzzle, Puzzle } from './generator';
+import { Puzzle, takePuzzle } from './puzzles';
 
 /** A calendar day in the phone's own time zone, written as "2026-12-31" so that days sort as text. */
 export type DateKey = string;
@@ -57,14 +57,17 @@ export function seededRandom(text: string): () => number {
   };
 }
 
-/** The day's puzzle for a level, which is the same on every phone. */
-export const generateDailyPuzzle = (key: DateKey, difficulty: DailyDifficulty): Promise<Puzzle> =>
-  generatePuzzle(difficulty, seededRandom(`daily ${key} ${difficulty}`));
+/** The day's puzzle for a level, which is the same on every phone. It takes years for one to come back. */
+export function dailyPuzzle(key: DateKey, difficulty: DailyDifficulty): Puzzle {
+  const [year, month, day] = key.split('-').map(Number);
+  const dayNumber = Date.UTC(year, month - 1, day) / 86_400_000;
+  return takePuzzle(difficulty, dayNumber, seededRandom(`daily ${key} ${difficulty}`));
+}
 
-/** The medal for a solved puzzle. More than three mistakes takes at least one retry. */
 /** How many hearts a hint takes. */
 export const HINT_COST = 2;
 
+/** The medal for a solved puzzle. More than three mistakes takes at least one retry. */
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';

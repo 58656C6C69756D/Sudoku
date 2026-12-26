@@ -1,12 +1,12 @@
 import { DailyResult, HINT_COST } from './game/daily';
-import type { Difficulty } from './game/generator';
+import type { Difficulty } from './game/puzzles';
 
 export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
+  normal: 'Normal',
   hard: 'Hard',
   expert: 'Expert',
   master: 'Master',
+  extreme: 'Extreme',
 };
 
 /** 75 becomes "1:15" and 3675 becomes "1:01:15". */

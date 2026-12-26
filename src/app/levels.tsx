@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
@@ -9,7 +9,7 @@ import { GameTile } from '../components/GameTile';
 import { LevelPicture } from '../components/LevelPicture';
 import { LEVEL_DETAILS, useLevelLooks } from '../components/levels';
 import { DIFFICULTY_NAMES, formatTime } from '../format';
-import { DIFFICULTIES, Difficulty, generatePuzzle } from '../game/generator';
+import { DIFFICULTIES, Difficulty, takePuzzle } from '../game/puzzles';
 import { useAppState } from '../state/AppStateProvider';
 import { classicGames, DifficultyStats, GameId, MAX_CLASSIC_GAMES } from '../state/reducer';
 
@@ -34,17 +34,14 @@ export default function LevelsScreen() {
   const space = window.height - insets.top - insets.bottom - REST_OF_SCREEN - GAP * (DIFFICULTIES.length - 1);
   const cardHeight = Math.max(84, Math.min(150, space / DIFFICULTIES.length));
   const pictureSize = Math.min(110, cardHeight - 24);
-  const [creating, setCreating] = useState<Difficulty | null>(null);
   const games = classicGames(state);
   /** The level to start once the player has chosen which game makes room for it. */
   const [replacing, setReplacing] = useState<Difficulty | null>(null);
 
-  const start = async (difficulty: Difficulty, replaces?: GameId) => {
+  const start = (difficulty: Difficulty, replaces?: GameId) => {
     setReplacing(null);
-    setCreating(difficulty);
-    const puzzle = await generatePuzzle(difficulty);
     const id = newGameId();
-    dispatch({ type: 'startClassic', id, difficulty, puzzle, replaces });
+    dispatch({ type: 'startClassic', id, difficulty, puzzle: takePuzzle(difficulty), replaces });
     router.replace(`/game?id=${id}`);
   };
 
@@ -58,14 +55,13 @@ export default function LevelsScreen() {
           <Pressable
             key={difficulty}
             accessibilityRole="button"
-            disabled={creating !== null}
             onPress={() => (games.length >= MAX_CLASSIC_GAMES ? setReplacing(difficulty) : start(difficulty))}
             style={({ pressed }) => [
               styles.card,
               {
                 height: cardHeight,
                 backgroundColor: look.background,
-                opacity: creating && creating !== difficulty ? 0.4 : pressed ? 0.85 : 1,
+                opacity: pressed ? 0.85 : 1,
               },
             ]}>
             <View style={styles.text}>
@@ -74,11 +70,7 @@ export default function LevelsScreen() {
               <Text style={[styles.detail, { color: look.detail }]}>{describeStats(state.stats[difficulty])}</Text>
             </View>
             <View style={[styles.picture, { width: pictureSize, height: pictureSize }]}>
-              {creating === difficulty ? (
-                <ActivityIndicator size="large" color={look.text} />
-              ) : (
-                <LevelPicture difficulty={difficulty} />
-              )}
+              <LevelPicture difficulty={difficulty} />
             </View>
           </Pressable>
         );

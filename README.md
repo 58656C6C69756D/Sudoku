@@ -2,8 +2,8 @@
 
 A sudoku app for Android and iOS, built with Expo and React Native from one codebase.
 
-- Five levels, from easy to master, with practically endless puzzles. It works offline.
-- Every puzzle has one solution and can be solved without guessing.
+- Five levels, from normal to extreme, which work offline.
+- 10,000 puzzles from the [Sudoku Exchange puzzle bank](https://github.com/grantm/sudoku-exchange-puzzle-bank), each with one solution and a difficulty rating.
 - A daily puzzle with medals, a calendar and an animated streak.
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
 - Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
@@ -98,7 +98,7 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 ## Where things are
 
-- `src/game`: the puzzle generator, the solver and the daily puzzle's medals and streaks. It has no user interface code.
+- `src/game`: the stored puzzles and the daily puzzle's medals and streaks. It has no user interface code.
 - `src/state`: the rules of play, statistics, settings and saving.
 - `src/update`: the check for new versions and the installer.
 - `src/widget`: the Android home screen widget.
@@ -106,13 +106,16 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 ## How the levels work
 
-A level is set by the solving techniques a puzzle needs:
+The puzzles come from the public domain [Sudoku Exchange puzzle bank](https://github.com/grantm/sudoku-exchange-puzzle-bank), which rates each one by the hardest step it takes. The app has 2,000 for each level:
 
-| Level | Needs |
-| --- | --- |
-| Easy, medium | Single candidates only, with 40 or 30 clues |
-| Hard | Locked candidates or pairs |
-| Expert | Triples or an X-wing |
-| Master | A swordfish, XY-wing or XYZ-wing |
+| Level | Rating | Digits at the start | Typical hardest step |
+| --- | --- | --- | --- |
+| Normal | 1.5 to 2.3 | 30 or more | The only place for a digit in a row or column, or the only digit for a cell |
+| Hard | 2.5 to 3.0 | 26 or more | Pairs and digits locked to a line |
+| Expert | 3.2 to 3.8 | 24 or more | Triples, X-wings and swordfish |
+| Master | 4.0 to 4.8 | 24 or more | XY-wings, XYZ-wings and short chains |
+| Extreme | 5.0 or more | 22 or more | Long chains of steps |
 
-Expert and master puzzles are rare, so they come from a collection in `src/game/bank`, found by `scripts/find-puzzles.ts`. The app disguises each one by swapping digits, rows and columns, so it looks new every time.
+Each time a puzzle is used, the app swaps its digits, rows and columns, so it looks new but stays as hard. The daily puzzle goes through a level's 2,000 puzzles day by day, so it takes more than five years for one to come back.
+
+`scripts/pick-puzzles.ts` picks the puzzles. Change the ratings there to make a level easier or harder.

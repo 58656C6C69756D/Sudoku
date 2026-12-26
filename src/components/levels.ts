@@ -1,4 +1,4 @@
-import type { Difficulty } from '../game/generator';
+import type { Difficulty } from '../game/puzzles';
 import { mix } from '../color';
 import { Theme, useTheme } from '../theme';
 
@@ -8,18 +8,19 @@ type LevelLook = { background: string; text: string; detail: string; clue: strin
 function createLooks({ dark, hard, expert }: Theme): Record<Difficulty, LevelLook> {
   const white = '#FFFFFF';
   const black = '#18181B';
-  const strong = (background: string, clue: string): LevelLook => ({
+  const strong = (background: string, clue: string, mark = white): LevelLook => ({
     background,
     text: white,
     detail: mix(background, white, 0.86),
     clue,
     empty: mix(background, white, 0.14),
-    mark: white,
+    mark,
   });
   return {
-    // The lighter levels are toned down in the dark theme so they don't glare, and master is lifted off the background.
-    easy: dark ? soft(mix(hard, black, 0.72), white, mix(hard, white, 0.4)) : soft(mix(hard, white, 0.87), mix(hard, black, 0.7), mix(hard, white, 0.35)),
-    medium: dark ? soft(mix(hard, black, 0.45), white, mix(hard, white, 0.55)) : soft(mix(hard, white, 0.66), mix(hard, black, 0.75), hard),
+    // The lightest level is toned down in the dark theme so it doesn't glare, and master is lifted off the background.
+    normal: dark
+      ? soft(mix(hard, black, 0.6), white, mix(hard, white, 0.45))
+      : soft(mix(hard, white, 0.8), mix(hard, black, 0.7), mix(hard, white, 0.2)),
     hard: strong(hard, white),
     expert: strong(expert, mix(expert, white, 0.6)),
     master: {
@@ -30,6 +31,7 @@ function createLooks({ dark, hard, expert }: Theme): Record<Difficulty, LevelLoo
       empty: dark ? '#383844' : '#2B2B36',
       mark: '#F5B921',
     },
+    extreme: strong(dark ? '#8C1626' : '#7E1020', '#D9707A', '#FFC24D'),
   };
 }
 
@@ -54,9 +56,9 @@ export function useLevelLooks(): Record<Difficulty, LevelLook> {
 }
 
 export const LEVEL_DETAILS: Record<Difficulty, string> = {
-  easy: 'Plenty of clues',
-  medium: 'Fewer clues',
+  normal: 'One step at a time',
   hard: 'Look for pairs',
   expert: 'Triples and X-wings',
-  master: 'Swordfish and XY-wings',
+  master: 'Wings and short chains',
+  extreme: 'Long chains of logic',
 };

@@ -10,7 +10,7 @@ import {
   reducer,
   resultsToShow,
 } from '../state/reducer';
-import { upgradeV1, upgradeV2 } from '../state/storage';
+import { readV3, upgradeV1, upgradeV2 } from '../state/storage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({}));
 
@@ -29,7 +29,7 @@ const play = (state: AppState, game: GameId, ...moves: Move[]) => playOn(day, st
 const startClassic = (game: GameId, replaces?: GameId): Action => ({
   type: 'startClassic',
   id: game,
-  difficulty: 'easy',
+  difficulty: 'normal',
   puzzle: puzzles,
   replaces,
 });
@@ -80,7 +80,7 @@ test('writing a digit clears its notes nearby, and undo brings them back', () =>
 test('a solved classic game is recorded once, with its time', () => {
   const won = solve(play(classic, id, { type: 'tick' }, { type: 'tick' }), id);
   expect(won.games[id].status).toBe('solved');
-  expect(won.stats.easy).toEqual({ solved: 1, bestSeconds: 2 });
+  expect(won.stats.normal).toEqual({ solved: 1, bestSeconds: 2 });
   expect(won.daily).toEqual({});
   expect(play(won, id, { type: 'tick' }, { type: 'undo' }, select(2), digit(1))).toBe(won);
 });
@@ -178,6 +178,21 @@ test('a save from version 0.2.0 is kept, with its streak', () => {
   expect(state.daily['2026-12-24'].onTime).toBe(false);
 });
 
+test('easy and medium from before version 0.5.0 become normal', () => {
+  const { normal, ...others } = initialState.stats;
+  const medium = { solved: 7, bestSeconds: 300 };
+  const old = {
+    ...classic,
+    games: { a: { ...classic.games[id], difficulty: 'easy' }, b: { ...classic.games[id], difficulty: 'medium' } },
+    stats: { easy: { solved: 9, bestSeconds: 90 }, medium, ...others },
+  };
+  const state = readV3(old as unknown as AppState);
+  expect(Object.values(state.games).map((game) => game.difficulty)).toEqual(['normal', 'normal']);
+  expect(state.stats).toMatchObject({ ...others, normal: medium });
+  // Reading it again after it was saved changes nothing.
+  expect(readV3(JSON.parse(JSON.stringify(state)) as AppState)).toEqual(state);
+});
+
 test('a move completes the rows, columns and boxes it fills correctly', () => {
   const before = [...solution];
   before[0] = 0;
@@ -209,7 +224,7 @@ test('without a cell to fill in selected, a hint chooses one', () => {
 test('a classic game with a hint is solved, but its time is no record', () => {
   const hinted = play(classic, id, { type: 'hint' });
   expect(hinted.games[id]).toMatchObject({ tryErrors: 2, hints: 1 });
-  expect(solve(hinted, id).stats.easy).toEqual({ solved: 1, bestSeconds: null });
+  expect(solve(hinted, id).stats.normal).toEqual({ solved: 1, bestSeconds: null });
 });
 
 test('a fourth mistake fails a classic game, and a retry starts it over with new hearts', () => {
