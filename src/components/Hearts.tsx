@@ -29,10 +29,11 @@ const BETWEEN = 160;
 
 const NAMES: Record<MedalType, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', iron: 'Iron', failed: 'No' };
 
-/** The medal the daily puzzle would earn if it were solved now, and a heart for each mistake that's left. */
+/** A heart for each mistake that's left. The daily puzzle also shows the medal it would earn if it were solved now. */
 export function Hearts({ game }: { game: Game }) {
   const left = Math.max(0, MAX_ERRORS - game.tryErrors);
-  const medal = medalForErrors(game.errors);
+  /** Only the daily puzzle has medals, and it takes only the daily levels. */
+  const medal = game.date === null ? null : medalForErrors(game.errors);
   /** The latest change, so that the hearts it took can break. */
   const [change, setChange] = useState({ id: 0, before: left, left });
   if (change.left !== left) setChange({ id: change.id + 1, before: change.left, left });
@@ -40,12 +41,13 @@ export function Hearts({ game }: { game: Game }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${NAMES[medal]} medal so far, ${left} of ${MAX_ERRORS} hearts left`}
+      accessibilityLabel={`${medal ? `${NAMES[medal]} medal so far, ` : ''}${left} of ${MAX_ERRORS} hearts left`}
       style={styles.row}>
-      <Animated.View key={medal} entering={change.id ? FlipInEasyY.duration(450) : undefined}>
-        {/* Only startDaily makes games with hearts, and it takes only the daily levels. */}
-        <Medal medal={medal} difficulty={game.difficulty as DailyDifficulty} size={32} />
-      </Animated.View>
+      {medal ? (
+        <Animated.View key={medal} entering={change.id ? FlipInEasyY.duration(450) : undefined}>
+          <Medal medal={medal} difficulty={game.difficulty as DailyDifficulty} size={32} />
+        </Animated.View>
+      ) : null}
       <View style={styles.hearts}>
         {Array.from({ length: MAX_ERRORS }, (_, i) => (
           <View key={i} style={styles.heart}>

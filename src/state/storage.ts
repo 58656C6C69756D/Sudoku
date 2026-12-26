@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { DailyResult, DateKey } from '../game/daily';
+import { DailyResult, DateKey, MAX_ERRORS } from '../game/daily';
 import { AppState, Game, initialState, Settings, Stats } from './reducer';
 
 /** Change this key if the saved shape changes in a way that older saves don't fit. */
@@ -23,9 +23,19 @@ type V2State = {
   settings: Pick<Settings, 'vibration'>;
 };
 
+/** Classic games had no hearts before 0.4.0. One with more mistakes than hearts gets a fresh set. */
+const withHearts = (games: AppState['games']): AppState['games'] =>
+  Object.fromEntries(
+    Object.entries(games).map(([id, game]) => {
+      const overdrawn = game.status === 'playing' && game.tryErrors > MAX_ERRORS;
+      return [id, overdrawn ? { ...game, tryErrors: 0 } : game];
+    }),
+  );
+
 const complete = (state: Partial<AppState>, stats: Partial<Stats>, settings: Partial<Settings>): AppState => ({
   ...initialState,
   ...state,
+  games: withHearts(state.games ?? {}),
   stats: { ...initialState.stats, ...stats },
   settings: { ...initialState.settings, ...settings },
 });

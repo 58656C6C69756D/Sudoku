@@ -95,7 +95,7 @@ export default function SettingsScreen() {
           <View style={styles.text}>
             <Text style={[styles.title, { color: theme.ink }]}>Hints</Text>
             <Text style={[styles.detail, { color: theme.muted }]}>
-              {`Fill in a cell for you. Each one takes ${HINT_COST} hearts in the daily puzzle. In other games, the time doesn't count as your best.`}
+              {`Fill in a cell for you. Each one takes ${HINT_COST} hearts, and a game with hints can't set a best time.`}
             </Text>
           </View>
           <Switch

@@ -92,10 +92,6 @@ test('a full board with a mistake is not solved', () => {
   expect(play(full, id, digit(4)).games[id].status).toBe('solved');
 });
 
-test('mistakes never end a classic game', () => {
-  expect(makeErrors(classic, id, 9).games[id].status).toBe('playing');
-});
-
 test.each([
   [0, 'gold'],
   [1, 'silver'],
@@ -210,10 +206,26 @@ test('without a cell to fill in selected, a hint chooses one', () => {
   expect(values[selected!]).toBe(solution[selected!]);
 });
 
-test('hints are free in a classic game, but its time is no record', () => {
-  const hinted = play(classic, id, { type: 'hint' }, { type: 'hint' });
-  expect(hinted.games[id]).toMatchObject({ errors: 0, hints: 2 });
+test('a classic game with a hint is solved, but its time is no record', () => {
+  const hinted = play(classic, id, { type: 'hint' });
+  expect(hinted.games[id]).toMatchObject({ tryErrors: 2, hints: 1 });
   expect(solve(hinted, id).stats.easy).toEqual({ solved: 1, bestSeconds: null });
+});
+
+test('a fourth mistake fails a classic game, and a retry starts it over with new hearts', () => {
+  const failed = makeErrors(play(classic, id, { type: 'tick' }), id, 4);
+  expect(failed.games[id].status).toBe('failed');
+  expect(failed.stats).toEqual(classic.stats);
+  expect(classicGames(failed)).toEqual([]);
+  const retried = run(failed, { type: 'retryClassic', id });
+  expect(retried.games[id]).toMatchObject({ status: 'playing', values: puzzle, tryErrors: 0, seconds: 1, tries: 2 });
+  expect(run(retried, { type: 'retryClassic', id })).toBe(retried);
+});
+
+test('a classic game from before hearts, with too many mistakes for them, gets new ones', () => {
+  const old = { ...classic.games[id], errors: 6, tryErrors: 6 };
+  const state = upgradeV2({ games: { classic: old, daily: null }, daily: {}, stats: classic.stats, settings: { vibration: 2 } });
+  expect(state.games.saved.tryErrors).toBe(0);
 });
 
 test('a retry keeps the hints of earlier tries', () => {

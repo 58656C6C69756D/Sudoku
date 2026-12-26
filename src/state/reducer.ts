@@ -27,7 +27,7 @@ export type Game = Puzzle & {
   errors: number;
   /** Hints taken in all tries. Missing if there were none. */
   hints?: number;
-  /** How many of those were made in the current try, and which try it is. Only the daily puzzle has retries. */
+  /** How many of those were lost in the current try, and which try it is. */
   tryErrors: number;
   tries: number;
   status: 'playing' | 'solved' | 'failed';
@@ -67,6 +67,7 @@ export type Move =
 export type Action =
   | { type: 'restore'; state: AppState }
   | { type: 'startClassic'; id: GameId; difficulty: Difficulty; puzzle: Puzzle; replaces?: GameId }
+  | { type: 'retryClassic'; id: GameId }
   | { type: 'startDaily'; date: DateKey; difficulty: DailyDifficulty; puzzle: Puzzle }
   | { type: 'play'; id: GameId; move: Move; today: DateKey }
   | { type: 'changeSettings'; settings: Partial<Settings> }
@@ -172,8 +173,7 @@ function undo(game: Game): Game {
   return { ...game, values, notes, history: game.history.slice(0, -1), selected: last[0].cell };
 }
 
-/** In a daily puzzle, a hint needs enough hearts to pay for it. Other games have no hearts, so there it's free. */
-export const canTakeHint = (game: Game) => game.date === null || MAX_ERRORS - game.tryErrors >= HINT_COST;
+export const canTakeHint = (game: Game) => MAX_ERRORS - game.tryErrors >= HINT_COST;
 
 /** The selected cell if it still needs its digit, or else the cell with the fewest digits to choose from. */
 function cellForHint({ selected, values, solution }: Game): number | null {
@@ -187,12 +187,11 @@ function cellForHint({ selected, values, solution }: Game): number | null {
 function takeHint(game: Game): Game {
   const cell = cellForHint(game);
   if (cell === null || !canTakeHint(game)) return game;
-  const cost = game.date === null ? 0 : HINT_COST;
   return {
     ...writeDigit(game, cell, game.solution[cell]),
     selected: cell,
-    errors: game.errors + cost,
-    tryErrors: game.tryErrors + cost,
+    errors: game.errors + HINT_COST,
+    tryErrors: game.tryErrors + HINT_COST,
     hints: (game.hints ?? 0) + 1,
   };
 }
@@ -217,7 +216,7 @@ function applyMove(game: Game, move: Move): Game {
 }
 
 function statusOf(game: Game): Game['status'] {
-  if (game.date !== null && game.tryErrors > MAX_ERRORS) return 'failed';
+  if (game.tryErrors > MAX_ERRORS) return 'failed';
   return game.values.every((value, cell) => value === game.solution[cell]) ? 'solved' : 'playing';
 }
 
@@ -231,6 +230,7 @@ function finish(state: AppState, id: GameId, finished: Game, today: DateKey): Ap
     const result = { medal, errors, hints, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
     return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
+  if (status === 'failed') return { ...state, games };
   const { solved, bestSeconds } = state.stats[difficulty];
   // A time with hints is no record.
   const best = hints ? bestSeconds : Math.min(seconds, bestSeconds ?? Infinity);
@@ -249,6 +249,15 @@ function play(state: AppState, id: GameId, move: Move, today: DateKey): AppState
 
 const withoutFinished = (games: AppState['games']) =>
   Object.fromEntries(Object.entries(games).filter(([, game]) => isInProgress(game)));
+
+/** Starts a failed game over with new hearts. Its clock goes on, so that a retry can't make for a better time. */
+function retryClassic(state: AppState, id: GameId): AppState {
+  const failed = state.games[id];
+  if (failed?.status !== 'failed' || failed.date !== null) return state;
+  const { errors, hints, seconds, tries } = failed;
+  const game = { ...createGame(failed.difficulty, failed, null), errors, hints, seconds, tries: tries + 1 };
+  return { ...state, games: { ...state.games, [id]: game } };
+}
 
 /** Starts a day's puzzle, or starts it over after it failed. Mistakes, hints and time from failed tries still count. */
 function startDaily(state: AppState, date: DateKey, difficulty: DailyDifficulty, puzzle: Puzzle): AppState {
@@ -277,6 +286,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.state;
     case 'startClassic':
       return startClassic(state, action);
+    case 'retryClassic':
+      return retryClassic(state, action.id);
     case 'startDaily':
       return startDaily(state, action.date, action.difficulty, action.puzzle);
     case 'play':

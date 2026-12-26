@@ -30,7 +30,7 @@ export function Controls({ game, width, hints, disabled, onMove }: Props) {
           <Tool
             icon="zap"
             label="Hint"
-            hearts={game.date === null ? 0 : HINT_COST}
+            hearts={HINT_COST}
             disabled={disabled || !canTakeHint(game)}
             onPress={() => onMove({ type: 'hint' })}
           />

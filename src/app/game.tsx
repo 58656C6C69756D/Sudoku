@@ -102,7 +102,7 @@ export default function GameScreen() {
 
       <View style={{ width: boardSize }}>
         <View style={styles.status}>
-          <View style={styles.hearts}>{isDaily ? <Hearts game={game} /> : null}</View>
+          <View style={styles.hearts}><Hearts game={game} /></View>
           <Text
             accessibilityLabel={`Time ${formatTime(game.seconds)}`}
             style={[styles.time, { color: theme.ink }]}>
@@ -148,9 +148,11 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   const result = game.date === null ? undefined : state.daily[game.date];
   let title = 'Solved';
   let message: string;
-  if (result?.medal === 'failed') {
+  const failed = game.status === 'failed';
+  if (failed) {
     title = 'Not solved';
-    message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
+    message = 'You made a mistake with no hearts left. You can try the same puzzle again with new hearts.';
+    if (result) message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
     message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
   } else if (game.hints) {
@@ -163,11 +165,11 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
         : `${time}. Your best is ${formatTime(best)}.`;
   }
 
-  const failedDate = game.status === 'failed' ? game.date : null;
   const retry = () => {
-    if (failedDate === null) return;
+    const { date, difficulty } = game;
+    if (date === null) dispatch({ type: 'retryClassic', id });
     // Only startDaily sets a date, and it takes only the daily levels.
-    dispatch({ type: 'startDaily', date: failedDate, difficulty: game.difficulty as DailyDifficulty, puzzle: game });
+    else dispatch({ type: 'startDaily', date, difficulty: difficulty as DailyDifficulty, puzzle: game });
   };
 
   return (
@@ -184,8 +186,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
       }
       onClose={() => router.back()}>
       {result?.onTime ? <StreakCelebration streak={currentStreak(state.daily, today)} /> : null}
-      {failedDate ? <Button label="Try again" onPress={retry} /> : null}
-      <Button kind={failedDate ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
+      {failed ? <Button label="Try again" onPress={retry} /> : null}
+      <Button kind={failed ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
     </Dialog>
   );
 }

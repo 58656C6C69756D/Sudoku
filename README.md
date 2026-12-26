@@ -9,11 +9,12 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
 - Up to three games saved to continue, plus the daily puzzles.
 - A light or dark theme, which follows the phone unless you choose one, in six colors.
+- Three hearts in every game. A mistake takes one and a hint takes two. A mistake without any hearts left ends the game, but you can try it again.
 - Hints, if you turn them on in the settings.
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have three hearts. A mistake takes one and a hint takes two. A mistake without any hearts left ends the try, but you can start the same puzzle again with three new ones. Lost hearts and time from every try count.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. If you run out of hearts, you can start the same puzzle again. Lost hearts and time from every try count.
 
 | Medal | Result |
 | --- | --- |
