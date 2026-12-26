@@ -124,6 +124,8 @@ test('a retry starts with an empty board and adds to the mistakes and time', () 
   expect(retried.daily).toEqual({});
   expect(retried.games[day]).toMatchObject({ status: 'playing', values: puzzle, errors: 3, tryErrors: 0, seconds: 1 });
 
+  expect(solve(retried, day).daily[day]).toMatchObject({ medal: 'iron', errors: 3, tries: 2 });
+
   const twoMore = makeErrors(retried, day, 2);
   expect(twoMore.games[day].status).toBe('playing');
   expect(solve(twoMore, day).daily[day]).toMatchObject({ medal: 'iron', errors: 5, seconds: 1, tries: 2 });

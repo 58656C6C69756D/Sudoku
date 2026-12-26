@@ -67,11 +67,11 @@ export function dailyPuzzle(key: DateKey, difficulty: DailyDifficulty): Puzzle {
 /** How many hearts a hint takes. */
 export const HINT_COST = 2;
 
-/** The medal for a solved puzzle, from the hearts lost in all tries. */
+/** The medal for a solved puzzle, from the hearts lost in all tries. A failed try loses every heart, so a retry is always iron. */
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';
-  return errors <= HEARTS ? 'bronze' : 'iron';
+  return errors < HEARTS ? 'bronze' : 'iron';
 }
 
 const countsForStreak = (result: DailyResult | undefined) =>

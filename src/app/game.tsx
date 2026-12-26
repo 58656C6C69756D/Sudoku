@@ -191,7 +191,7 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   if (failed) {
     title = 'Not solved';
     message = 'You lost your last heart. You can try the same puzzle again with new hearts.';
-    if (result) message = 'You lost your last heart. You can try again, but the hearts you lost still count towards your medal.';
+    if (result) message = 'You lost your last heart. You can try again for an iron medal.';
   } else if (result) {
     message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
   } else if (game.difficulty === 'custom') {
