@@ -22,8 +22,8 @@ export function HeartNumber({ hearts }: { hearts: number }) {
 }
 
 const styles = StyleSheet.create({
-  heart: { width: SIZE, height: SIZE, alignItems: 'center' },
+  heart: { width: SIZE, height: SIZE },
   shape: { position: 'absolute' },
-  // The heart is widest above its middle, so the number sits there.
-  number: { fontSize: 13, lineHeight: 24, fontWeight: '700' },
+  // Android adds space above digits unless it's told not to, which would push the number down.
+  number: { fontSize: 13, lineHeight: 29, fontWeight: '700', textAlign: 'center', includeFontPadding: false },
 });

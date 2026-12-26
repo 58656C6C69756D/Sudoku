@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeartNumber } from '../components/HeartNumber';
 import { RatingRangePicker } from '../components/RatingRangePicker';
 import { mix } from '../color';
-import { countHints, formatRating, formatRecentDay, formatTime } from '../format';
+import { formatRating, formatRecentDay, formatTime } from '../format';
 import type { DateKey } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
 import { isInRange, RatingRange, ratingScale, Solve, summarize } from '../state/history';
@@ -95,8 +95,8 @@ function Figure({ value, label }: { value: string | null; label: string }) {
 
 function SolveRow({ solve, today, first, last }: { solve: Solve; today: DateKey; first: boolean; last: boolean }) {
   const theme = useTheme();
-  const { rating, day, seconds, hearts, hints, tries, daily } = solve;
-  const details = [daily && 'Daily', hints && countHints(hints), tries > 1 && `${tries} tries`].filter(Boolean).join(', ');
+  const { rating, day, seconds, hearts, tries, daily } = solve;
+  const details = [daily && 'Daily', tries > 1 && `${tries} tries`].filter(Boolean).join(', ');
   return (
     <View
       accessible
