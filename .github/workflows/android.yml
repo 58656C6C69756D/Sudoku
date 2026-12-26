@@ -1,0 +1,63 @@
+name: Android app
+
+# Builds an APK that installs straight onto an Android phone.
+# It runs only when someone creates a tag, and adds the APK to that tag's release.
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # Android only updates an installed app if this number doesn't go down.
+      - name: Number the build
+        run: |
+          jq '.expo.android.versionCode = (env.GITHUB_RUN_NUMBER | tonumber)' app.json > numbered.json
+          mv numbered.json app.json
+
+      - name: Create the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      # Phones use the two ARM types. Leaving out the emulator types makes the file much smaller.
+      # The Expo template signs this with a shared test key, which is fine for installing it yourself
+      # but not for Google Play.
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+
+      - run: cp android/app/build/outputs/apk/release/app-release.apk sudoku.apk
+
+      # Creating the tag on GitHub's Releases page also creates the release, so it may already exist.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" sudoku.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" sudoku.apk \
+              --verify-tag \
+              --title "Sudoku $GITHUB_REF_NAME" \
+              --notes "Download sudoku.apk on an Android phone and open it to install."
+          fi

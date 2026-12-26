@@ -18,6 +18,19 @@ npm start
 
 Install Expo Go on your phone and scan the QR code that appears. The phone and computer have to be on the same network.
 
+## Install it on Android
+
+Open the repository's Releases page on your phone, download `sudoku.apk` from the latest release and open it. Android asks you to allow installs from your browser the first time.
+
+To build a new version, create a tag. On GitHub, open Releases, choose "Draft a new release", type a new tag such as `v1.0.1` and publish it. Or from a computer:
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+GitHub then builds `sudoku.apk`, which takes about 15 minutes or more, and adds it to that release. Nothing else starts a build. Installing it over the old one keeps your games and best times. It's signed with a shared test key, so it can't go on Google Play.
+
 ## Check it
 
 ```sh
