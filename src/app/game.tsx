@@ -4,16 +4,20 @@ import { AppState, ScrollView, StyleSheet, Text, useWindowDimensions, View } fro
 import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Board } from '../components/Board';
+import { Board, layOutBoard } from '../components/Board';
+import { INTRO } from '../components/BoardIntro';
 import { Button } from '../components/Button';
 import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
+import { HeartDust } from '../components/HeartDust';
+import { heartOffset, Hearts, useHeartLoss } from '../components/Hearts';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
-import { describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
-import { currentStreak, DailyDifficulty, MAX_ERRORS } from '../game/daily';
+import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
+import { currentStreak, DailyDifficulty } from '../game/daily';
+import { colOf, rowOf } from '../game/grid';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Game, GameId, Move } from '../state/reducer';
@@ -21,6 +25,9 @@ import { useTheme } from '../theme';
 
 const MARGIN = 12;
 const MAX_BOARD = 620;
+/** The line above the board, and where the hearts start on it. */
+const STATUS_HEIGHT = 44;
+const HEARTS_LEFT = 2;
 /** Room for the header, the line above the board and the controls below it. */
 const REST_OF_SCREEN = 290;
 
@@ -37,7 +44,23 @@ export default function GameScreen() {
   const [paused, setPaused] = useState(false);
 
   const ended = game !== undefined && game.status !== 'playing';
-  const running = focused && !paused && !ended;
+
+  // A puzzle that hasn't been touched yet draws itself, also when it's tried again. The clock waits for it.
+  const still = useReducedMotion();
+  const [introTry, setIntroTry] = useState(game && !game.history.length && game.selected === null ? game.tries : null);
+  const [seenTry, setSeenTry] = useState(game?.tries);
+  if (game && game.tries !== seenTry) {
+    setSeenTry(game.tries);
+    setIntroTry(game.tries);
+  }
+  const appearing = introTry !== null && !still;
+  useEffect(() => {
+    if (!appearing) return;
+    const timer = setTimeout(() => setIntroTry(null), INTRO);
+    return () => clearTimeout(timer);
+  }, [appearing, introTry]);
+
+  const running = focused && !paused && !ended && !appearing;
 
   const play = useCallback((move: Move) => dispatch({ type: 'play', id, move, today }), [dispatch, id, today]);
   const select = useCallback((cell: number) => play({ type: 'select', cell }), [play]);
@@ -49,15 +72,15 @@ export default function GameScreen() {
   }, [running, play]);
 
   // Leaving the app pauses the game, so the clock never runs while the board is out of sight.
+  // On an iPhone, the app switcher and calls only make the app inactive.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'background') setPaused(true);
+      if (status === 'background' || status === 'inactive') setPaused(true);
     });
     return () => subscription.remove();
   }, []);
 
   // The dialog waits until the wave has crossed the solved board.
-  const still = useReducedMotion();
   const dialogDelay = game?.status === 'solved' && !still ? SOLVED_WAVE : 0;
   const [dialogOpen, setDialogOpen] = useState(false);
   useEffect(() => {
@@ -68,6 +91,8 @@ export default function GameScreen() {
       setDialogOpen(false);
     };
   }, [ended, dialogDelay]);
+
+  const loss = useHeartLoss(game);
 
   const moves = game?.history.length ?? 0;
   const lastMoves = useRef(moves);
@@ -86,6 +111,13 @@ export default function GameScreen() {
   const boardSize = sideBySide
     ? Math.min(height - 120, width / 2 - MARGIN, MAX_BOARD)
     : Math.min(width, Math.max(height - REST_OF_SCREEN, 280), MAX_BOARD);
+  const board = layOutBoard(boardSize);
+  const middle = (index: number) => board.offset(index) + board.cellSize / 2;
+  const cellAt = (cell: number) => ({
+    x: (boardSize - board.size) / 2 + middle(colOf(cell)),
+    y: STATUS_HEIGHT + middle(rowOf(cell)),
+  });
+  const heartAt = (place: number) => ({ x: HEARTS_LEFT + heartOffset(game, place), y: STATUS_HEIGHT / 2 });
   const full = game.values.every(Boolean);
   const level = DIFFICULTY_NAMES[game.difficulty];
 
@@ -99,12 +131,9 @@ export default function GameScreen() {
       ]}>
       <Stack.Screen options={{ title: isDaily ? `Daily, ${level.toLowerCase()}` : level }} />
 
-      <View style={{ width: boardSize }}>
+      <View style={{ width: boardSize, zIndex: 1 }}>
         <View style={styles.status}>
-          <Text style={[styles.mistakes, { color: theme.muted }]}>
-            {isDaily ? `Mistakes ${Math.min(game.tryErrors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
-            {game.tries > 1 ? `\n${game.errors} in total` : ''}
-          </Text>
+          <View style={styles.hearts}><Hearts game={game} /></View>
           <Text
             accessibilityLabel={`Time ${formatTime(game.seconds)}`}
             style={[styles.time, { color: theme.ink }]}>
@@ -114,7 +143,7 @@ export default function GameScreen() {
             <IconButton
               icon={paused ? 'play' : 'pause'}
               label={paused ? 'Resume' : 'Pause'}
-              disabled={ended}
+              disabled={ended || appearing}
               onPress={() => setPaused(!paused)}
             />
           </View>
@@ -123,12 +152,16 @@ export default function GameScreen() {
           game={game}
           maxSize={boardSize}
           paused={paused}
+          appearing={appearing}
           onSelect={select}
         />
+        {loss ? (
+          <HeartDust key={loss.id} loss={loss} heartAt={heartAt} cellAt={cellAt(loss.cell)} cellSize={board.cellSize} />
+        ) : null}
       </View>
 
       <View style={styles.controls}>
-        <Controls game={game} width={boardSize} disabled={paused || ended} onMove={play} />
+        <Controls game={game} width={boardSize} hints={settings.hints} disabled={paused || ended || appearing} onMove={play} />
         {full && !ended ? (
           <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: theme.error }]}>
             The board is full, but something isn&apos;t right yet.
@@ -150,11 +183,15 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   const result = game.date === null ? undefined : state.daily[game.date];
   let title = 'Solved';
   let message: string;
-  if (result?.medal === 'failed') {
+  const failed = game.status === 'failed';
+  if (failed) {
     title = 'Not solved';
-    message = `That was your fourth mistake. You can try again, but your ${game.errors} mistakes still count.`;
+    message = 'You made a mistake with no hearts left. You can try the same puzzle again with new hearts.';
+    if (result) message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
-    message = `${describeSolve(game.seconds, game.errors, game.tries)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+    message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+  } else if (game.hints) {
+    message = `${time} with ${countHints(game.hints)}. Only games without hints set a best time.`;
   } else {
     const best = state.stats[game.difficulty].bestSeconds ?? game.seconds;
     message =
@@ -163,11 +200,11 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
         : `${time}. Your best is ${formatTime(best)}.`;
   }
 
-  const failedDate = game.status === 'failed' ? game.date : null;
   const retry = () => {
-    if (failedDate === null) return;
+    const { date, difficulty } = game;
+    if (date === null) dispatch({ type: 'retryClassic', id });
     // Only startDaily sets a date, and it takes only the daily levels.
-    dispatch({ type: 'startDaily', date: failedDate, difficulty: game.difficulty as DailyDifficulty, puzzle: game });
+    else dispatch({ type: 'startDaily', date, difficulty: difficulty as DailyDifficulty, puzzle: game });
   };
 
   return (
@@ -184,8 +221,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
       }
       onClose={() => router.back()}>
       {result?.onTime ? <StreakCelebration streak={currentStreak(state.daily, today)} /> : null}
-      {failedDate ? <Button label="Try again" onPress={retry} /> : null}
-      <Button kind={failedDate ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
+      {failed ? <Button label="Try again" onPress={retry} /> : null}
+      <Button kind={failed ? 'plain' : 'primary'} label="Done" onPress={() => router.back()} />
     </Dialog>
   );
 }
@@ -193,8 +230,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 24, paddingHorizontal: MARGIN },
   sideBySide: { flexDirection: 'row', justifyContent: 'center', gap: MARGIN * 2 },
-  status: { flexDirection: 'row', alignItems: 'center' },
-  mistakes: { flex: 1, fontSize: 14, lineHeight: 18, paddingLeft: 4 },
+  status: { height: STATUS_HEIGHT, flexDirection: 'row', alignItems: 'center' },
+  hearts: { flex: 1, paddingLeft: HEARTS_LEFT },
   time: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pause: { flex: 1, alignItems: 'flex-end', marginRight: -10 },
   controls: { gap: 12 },

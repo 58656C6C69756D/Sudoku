@@ -83,7 +83,7 @@ function DailyCard() {
   const lastWeek = [-6, -5, -4, -3, -2, -1, 0].map((by) => addDays(today, by));
 
   let detail: string;
-  if (lit) detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result.seconds, result.errors, result.tries)}`;
+  if (lit) detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result)}`;
   else if (result) detail = 'Not solved yet. You can try again.';
   else if (isInProgress(game)) detail = `${DIFFICULTY_NAMES[game.difficulty]} in progress, ${formatTime(game.seconds)} played`;
   else if (streak) detail = `Solve it today to keep your ${streak}-day streak`;

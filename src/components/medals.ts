@@ -1,9 +1,9 @@
 import type { Medal } from '../game/daily';
 
 export const MEDAL_NAMES: Record<Medal, string> = {
-  gold: 'No mistakes',
-  silver: '1 mistake',
-  bronze: '2 or 3 mistakes',
-  iron: '4 or more mistakes',
+  gold: 'No hearts lost',
+  silver: '1 heart lost',
+  bronze: '2 or 3 hearts lost',
+  iron: '4 or more hearts lost',
   failed: 'Not solved',
 };

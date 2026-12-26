@@ -8,18 +8,21 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
 - Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
 - Up to three games saved to continue, plus the daily puzzles.
-- A light or dark theme, which follows the phone unless you choose one.
+- A light or dark theme, which follows the phone unless you choose one, in six colors.
+- Three hearts in every game. A mistake takes one and a hint takes two. A mistake without any hearts left ends the game, but you can try it again.
+- Puzzles draw themselves when they start, and lost hearts turn to dust. Animations are skipped if the phone is set to reduce motion.
+- Hints, if you turn them on in the settings.
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. A fourth mistake ends the try, but you can start the same puzzle again. Mistakes and time from every try count.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. If you run out of hearts, you can start the same puzzle again. Lost hearts and time from every try count.
 
 | Medal | Result |
 | --- | --- |
-| Gold star | Solved with no mistakes |
-| Silver sparkle | Solved with 1 mistake |
-| Bronze check | Solved with 2 or 3 mistakes |
-| Iron ring | Solved with 4 or more mistakes, which takes at least one retry |
+| Gold star | Solved with no hearts lost |
+| Silver sparkle | Solved with 1 heart lost |
+| Bronze check | Solved with 2 or 3 hearts lost |
+| Iron ring | Solved with 4 or more hearts lost, which takes at least one retry |
 | Broken in two | Failed, or started on an earlier day and not solved yet |
 
 The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
@@ -41,14 +44,32 @@ Install Expo Go on your phone and scan the QR code that appears. The phone and c
 
 Open the repository's Releases page on your phone, download `sudoku.apk` from the latest release and open it. Android asks you to allow installs from your browser the first time.
 
-To build a new version, create a tag. On GitHub, open Releases, choose "Draft a new release", type a new tag such as `v1.0.1` and publish it. Or from a computer:
+Installing it over the old one keeps your games and best times. It's signed with a shared test key, so it can't go on Google Play.
+
+## Install it on an iPhone
+
+Apple only runs apps signed with an Apple account, so you need a Windows PC or a Mac once to sign and install it. A free Apple account is enough.
+
+1. Install [Sideloadly](https://sideloadly.io) on the computer, and connect the iPhone with a cable.
+2. Download `sudoku.ipa` from the latest release and drag it into Sideloadly.
+3. Enter your Apple account and select Start.
+4. On the iPhone, open Settings, then General, then VPN & Device Management, and trust your account.
+5. In Settings, under Privacy & Security, turn on Developer Mode. The iPhone restarts.
+
+With a free account the app stops opening after 7 days. Installing it again the same way keeps your games. Sideloadly can also do that by itself while the computer is on and on the same Wi-Fi. With a paid Apple Developer account it lasts a year.
+
+The iPhone needs iOS 16.4 or later. The home screen widget is only on Android.
+
+## Make a release
+
+Create a tag. On GitHub, open Releases, choose "Draft a new release", type a new tag such as `v1.0.1` and publish it. Or from a computer:
 
 ```sh
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
-GitHub then builds `sudoku.apk`, which takes about 15 minutes or more, and adds it to that release. Nothing else starts a build. Installing it over the old one keeps your games and best times. It's signed with a shared test key, so it can't go on Google Play.
+GitHub then builds `sudoku.apk` and `sudoku.ipa` and adds each to that release when it's ready, which takes about 15 minutes or more. Nothing else starts a build.
 
 ## Check it
 

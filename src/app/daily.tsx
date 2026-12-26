@@ -82,11 +82,11 @@ function DayPanel({ day }: { day: DateKey }) {
 
   let detail: string;
   if (playing) {
-    detail = `${DIFFICULTY_NAMES[game.difficulty]}. ${formatTime(game.seconds)} played, ${countMistakes(game.errors)}`;
+    detail = `${DIFFICULTY_NAMES[game.difficulty]}. ${formatTime(game.seconds)} played, ${countMistakes(game)}`;
   } else if (failed) {
-    detail = `${DIFFICULTY_NAMES[result.difficulty]}, ${countMistakes(result.errors)}. They still count if you try again.`;
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}, ${countMistakes(result)}. Lost hearts still count if you try again.`;
   } else if (solved) {
-    detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result.seconds, result.errors, result.tries)}`;
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${describeSolve(result)}`;
     if (!result.onTime) detail += '. Solved late, so not part of a streak.';
   } else if (isToday) detail = 'Solve it before midnight for your streak.';
   else detail = 'It counts for a medal, but not for your streak.';

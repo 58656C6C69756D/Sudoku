@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
-  SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -56,39 +55,3 @@ function Ember({ left, size, duration, delay, drift, color, height }: (typeof EM
     />
   );
 }
-
-const SPARKS = Array.from({ length: 16 }, (_, i) => ({
-  angle: (i / 16) * Math.PI * 2,
-  distance: 46 + (i % 3) * 14,
-  size: 5 + (i % 3) * 2,
-  color: COLORS[i % COLORS.length],
-}));
-
-/** Sparks flying out from the middle once, as `burst` goes from 0 to 1. */
-export function Sparks({ burst }: { burst: SharedValue<number> }) {
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle]}>
-      {SPARKS.map((spark, i) => (
-        <Spark key={i} {...spark} burst={burst} />
-      ))}
-    </View>
-  );
-}
-
-function Spark({ angle, distance, size, color, burst }: (typeof SPARKS)[number] & { burst: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => ({
-    opacity: burst.get() === 0 ? 0 : 1 - burst.get(),
-    transform: [
-      { translateX: Math.cos(angle) * distance * burst.get() },
-      { translateY: Math.sin(angle) * distance * burst.get() },
-      { scale: 1 - burst.get() * 0.6 },
-    ],
-  }));
-  return (
-    <Animated.View
-      style={[{ position: 'absolute', width: size, height: size, borderRadius: size, backgroundColor: color }, style]}
-    />
-  );
-}
-
-const styles = StyleSheet.create({ middle: { alignItems: 'center', justifyContent: 'center' } });

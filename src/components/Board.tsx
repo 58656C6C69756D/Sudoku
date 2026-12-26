@@ -4,11 +4,13 @@ import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { findConflicts, newlyCompleted, PEERS } from '../game/grid';
 import type { Game } from '../state/reducer';
 import { useTheme } from '../theme';
+import { BoardIntro } from './BoardIntro';
 import { Cell, Highlight } from './Cell';
 import { Wave } from './Wave';
 
 const THICK = 2;
 const THIN = 1;
+const RADIUS = 8;
 /** Four thick lines and six thin ones, in each direction. */
 const LINES = 4 * THICK + 6 * THIN;
 
@@ -16,19 +18,26 @@ type Props = {
   game: Game;
   maxSize: number;
   paused: boolean;
+  /** Whether the puzzle is still appearing. */
+  appearing: boolean;
   onSelect: (cell: number) => void;
 };
 
 const THREE = [0, 1, 2];
 
-export function Board({ game, maxSize, paused, onSelect }: Props) {
-  const theme = useTheme();
-  const { values, notes, puzzle, solution, selected } = game;
+/** The sizes on a board that has to fit in a width, and where a row or column starts. */
+export function layOutBoard(maxSize: number) {
   const cellSize = PixelRatio.roundToNearestPixel(Math.floor(maxSize - LINES) / 9 - 0.25);
   const boxSize = cellSize * 3 + THIN * 2;
-
   const offset = (index: number) =>
     THICK + Math.floor(index / 3) * (boxSize + THICK) + (index % 3) * (cellSize + THIN);
+  return { cellSize, boxSize, offset, size: cellSize * 9 + LINES };
+}
+
+export function Board({ game, maxSize, paused, appearing, onSelect }: Props) {
+  const theme = useTheme();
+  const { values, notes, puzzle, solution, selected } = game;
+  const { cellSize, boxSize, offset, size } = layOutBoard(maxSize);
 
   /** The latest wave, which starts when a move completes a row, column or box. */
   const [wave, setWave] = useState({ id: 0, cells: [] as number[], origin: 0 });
@@ -58,7 +67,7 @@ export function Board({ game, maxSize, paused, onSelect }: Props) {
     (conflicts.has(cell) || values[cell] !== solution[cell]);
 
   return (
-    <View style={[styles.board, { backgroundColor: theme.boardLine, padding: THICK, gap: THICK }]}>
+    <View style={[styles.board, { backgroundColor: appearing ? theme.background : theme.boardLine, padding: THICK, gap: THICK }]}>
       {THREE.map((boxRow) => (
         <View key={boxRow} style={{ flexDirection: 'row', gap: THICK }}>
           {THREE.map((boxCol) => (
@@ -103,6 +112,18 @@ export function Board({ game, maxSize, paused, onSelect }: Props) {
           theme={theme}
         />
       ) : null}
+      {appearing ? (
+        <BoardIntro
+          key={game.tries}
+          puzzle={puzzle}
+          size={size}
+          cellSize={cellSize}
+          offset={offset}
+          thick={THICK}
+          thin={THIN}
+          radius={RADIUS}
+        />
+      ) : null}
       {paused ? (
         <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]}>
           <Text style={[styles.pausedText, { color: theme.ink }]}>Paused</Text>
@@ -113,7 +134,7 @@ export function Board({ game, maxSize, paused, onSelect }: Props) {
 }
 
 const styles = StyleSheet.create({
-  board: { alignSelf: 'center', borderRadius: 8, overflow: 'hidden' },
+  board: { alignSelf: 'center', borderRadius: RADIUS, overflow: 'hidden' },
   cover: { alignItems: 'center', justifyContent: 'center', margin: THICK },
   pausedText: { fontSize: 24, fontWeight: '700' },
 });

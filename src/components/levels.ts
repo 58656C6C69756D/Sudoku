@@ -1,26 +1,57 @@
 import type { Difficulty } from '../game/generator';
-import { useTheme } from '../theme';
+import { mix } from '../color';
+import { Theme, useTheme } from '../theme';
 
 type LevelLook = { background: string; text: string; detail: string; clue: string; empty: string; mark: string };
 
-/** From light and calm to dark and intense. The daily medals' ribbons follow the same colors. */
-const LIGHT: Record<Difficulty, LevelLook> = {
-  easy: { background: '#E3F0FF', text: '#12305A', detail: '#3F5F8A', clue: '#5B9BF0', empty: '#CADFF9', mark: '#12305A' },
-  medium: { background: '#B5D3FF', text: '#0E2B5C', detail: '#2C4B80', clue: '#2F6BEF', empty: '#9DC1F6', mark: '#0E2B5C' },
-  hard: { background: '#2F66E6', text: '#FFFFFF', detail: '#E2EAFF', clue: '#FFFFFF', empty: '#4C7DEE', mark: '#FFFFFF' },
-  expert: { background: '#5733AE', text: '#FFFFFF', detail: '#E3D9FF', clue: '#B79CF5', empty: '#6A47C2', mark: '#FFFFFF' },
-  master: { background: '#17171F', text: '#FFFFFF', detail: '#D3D3DC', clue: '#71717F', empty: '#2B2B36', mark: '#F5B921' },
-};
+/** From light and calm to dark and intense, in shades of the chosen color. */
+function createLooks({ dark, hard, expert }: Theme): Record<Difficulty, LevelLook> {
+  const white = '#FFFFFF';
+  const black = '#18181B';
+  const strong = (background: string, clue: string): LevelLook => ({
+    background,
+    text: white,
+    detail: mix(background, white, 0.86),
+    clue,
+    empty: mix(background, white, 0.14),
+    mark: white,
+  });
+  return {
+    // The lighter levels are toned down in the dark theme so they don't glare, and master is lifted off the background.
+    easy: dark ? soft(mix(hard, black, 0.72), white, mix(hard, white, 0.4)) : soft(mix(hard, white, 0.87), mix(hard, black, 0.7), mix(hard, white, 0.35)),
+    medium: dark ? soft(mix(hard, black, 0.45), white, mix(hard, white, 0.55)) : soft(mix(hard, white, 0.66), mix(hard, black, 0.75), hard),
+    hard: strong(hard, white),
+    expert: strong(expert, mix(expert, white, 0.6)),
+    master: {
+      background: dark ? '#24242E' : '#17171F',
+      text: white,
+      detail: '#D3D3DC',
+      clue: '#71717F',
+      empty: dark ? '#383844' : '#2B2B36',
+      mark: '#F5B921',
+    },
+  };
+}
 
-/** The lighter levels are toned down so they don't glare, and master is lifted off the background. */
-const DARK: Record<Difficulty, LevelLook> = {
-  ...LIGHT,
-  easy: { background: '#21384F', text: '#E3F0FF', detail: '#B4CBE4', clue: '#7DB2F5', empty: '#2F4B68', mark: '#FFFFFF' },
-  medium: { background: '#214B87', text: '#EAF2FF', detail: '#C4D8F7', clue: '#8DB9FF', empty: '#305F9F', mark: '#FFFFFF' },
-  master: { ...LIGHT.master, background: '#24242E', empty: '#383844' },
-};
+const soft = (background: string, text: string, clue: string): LevelLook => ({
+  background,
+  text,
+  detail: mix(text, background, 0.2),
+  clue,
+  empty: mix(background, clue, 0.18),
+  mark: text,
+});
 
-export const useLevelLooks = () => (useTheme().dark ? DARK : LIGHT);
+const looks = new Map<Theme, Record<Difficulty, LevelLook>>();
+
+export function useLevelLooks(): Record<Difficulty, LevelLook> {
+  const theme = useTheme();
+  const known = looks.get(theme);
+  if (known) return known;
+  const created = createLooks(theme);
+  looks.set(theme, created);
+  return created;
+}
 
 export const LEVEL_DETAILS: Record<Difficulty, string> = {
   easy: 'Plenty of clues',

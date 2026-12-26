@@ -21,6 +21,13 @@ type Props = {
   moving?: boolean;
 };
 
+/** A flame's height for its width. */
+export const FLAME_RATIO = 72 / 64;
+
+/** The size of the number in a flame. Longer numbers are smaller. */
+export const numberSize = (streak: number, width: number) =>
+  width * (streak > 99 ? 0.22 : streak > 9 ? 0.29 : 0.34);
+
 const ease = Easing.inOut(Easing.sin);
 
 /** The streak's flame, flickering, with the number of days in it. Animations respect reduced motion. */
@@ -45,19 +52,19 @@ export function Flame({ streak, lit, size, moving = true }: Props) {
     ],
   }));
 
-  const height = (size * 72) / 64;
+  const height = size * FLAME_RATIO;
   return (
     <View
       accessible
       accessibilityLabel={`Streak ${streak} ${streak === 1 ? 'day' : 'days'}`}
       style={{ width: size, height }}>
-      <Animated.View style={[styles.flame, style]}>
+      <Animated.View style={[flameStyles.flame, style]}>
         <SvgXml xml={xml} width={size} height={height} />
       </Animated.View>
-      <View style={[styles.number, { top: height * 0.49, height: height * 0.4 }]}>
+      <View style={[flameStyles.number, { top: height * 0.49, height: height * 0.4 }]}>
         <Text
           allowFontScaling={false}
-          style={[styles.digits, { fontSize: size * (streak > 99 ? 0.22 : streak > 9 ? 0.29 : 0.34) }]}>
+          style={[flameStyles.digits, { fontSize: numberSize(streak, size) }]}>
           {streak}
         </Text>
       </View>
@@ -65,7 +72,7 @@ export function Flame({ streak, lit, size, moving = true }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+export const flameStyles = StyleSheet.create({
   flame: { transformOrigin: '50% 100%' },
   number: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   digits: { color: '#3A1B06', fontWeight: '800', fontVariant: ['tabular-nums'] },

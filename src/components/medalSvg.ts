@@ -1,3 +1,4 @@
+import { mix } from '../color';
 import type { DailyDifficulty, Medal } from '../game/daily';
 
 /**
@@ -48,12 +49,6 @@ const METALS: Record<Metal, { rim: string; shade: string; face: string; sign: st
 };
 const MASTER_FACE = '#23242E';
 
-const RIBBONS: Record<DailyDifficulty, { front: string; back: string }> = {
-  hard: { front: '#3B74F0', back: '#2756C4' },
-  expert: { front: '#8058D8', back: '#6240B0' },
-  master: { front: '#D2394F', back: '#A3283B' },
-};
-
 function sign(metal: Metal, color: string): string {
   const round = 'stroke-linecap="round" stroke-linejoin="round"';
   switch (metal) {
@@ -91,13 +86,12 @@ function broken(difficulty: DailyDifficulty): string {
   );
 }
 
-/** A medal in a box of 64 by 64, or 64 by 82 with a ribbon. A broken medal never has one. */
-export function medalSvg(medal: Medal, difficulty: DailyDifficulty, ribbon = false): string {
-  const { front, back } = RIBBONS[difficulty];
-  const hasRibbon = ribbon && medal !== 'failed';
+/** A medal in a box of 64 by 64, or 64 by 82 with a ribbon of the given color. A broken medal never has one. */
+export function medalSvg(medal: Medal, difficulty: DailyDifficulty, ribbon?: string): string {
+  const hasRibbon = ribbon !== undefined && medal !== 'failed';
   const tails = hasRibbon
-    ? `<polygon points="16,44 32,50 25,80 18.5,72 8,74" fill="${front}"/>` +
-      `<polygon points="48,44 32,50 39,80 45.5,72 56,74" fill="${back}"/>`
+    ? `<polygon points="16,44 32,50 25,80 18.5,72 8,74" fill="${ribbon}"/>` +
+      `<polygon points="48,44 32,50 39,80 45.5,72 56,74" fill="${mix(ribbon, '#000000', 0.25)}"/>`
     : '';
   const picture = medal === 'failed' ? broken(difficulty) : whole(medal, difficulty);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 ${hasRibbon ? 82 : 64}">${tails}${picture}</svg>`;
