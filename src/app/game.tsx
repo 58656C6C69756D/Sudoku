@@ -4,17 +4,19 @@ import { AppState, ScrollView, StyleSheet, Text, useWindowDimensions, View } fro
 import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Board } from '../components/Board';
+import { Board, layOutBoard } from '../components/Board';
 import { Button } from '../components/Button';
 import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
-import { Hearts } from '../components/Hearts';
+import { HeartDust } from '../components/HeartDust';
+import { heartOffset, Hearts, useHeartLoss } from '../components/Hearts';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
 import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
 import { currentStreak, DailyDifficulty } from '../game/daily';
+import { colOf, rowOf } from '../game/grid';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Game, GameId, Move } from '../state/reducer';
@@ -22,6 +24,9 @@ import { useTheme } from '../theme';
 
 const MARGIN = 12;
 const MAX_BOARD = 620;
+/** The line above the board, and where the hearts start on it. */
+const STATUS_HEIGHT = 44;
+const HEARTS_LEFT = 2;
 /** Room for the header, the line above the board and the controls below it. */
 const REST_OF_SCREEN = 290;
 
@@ -70,6 +75,8 @@ export default function GameScreen() {
     };
   }, [ended, dialogDelay]);
 
+  const loss = useHeartLoss(game);
+
   const moves = game?.history.length ?? 0;
   const lastMoves = useRef(moves);
   useEffect(() => {
@@ -87,6 +94,13 @@ export default function GameScreen() {
   const boardSize = sideBySide
     ? Math.min(height - 120, width / 2 - MARGIN, MAX_BOARD)
     : Math.min(width, Math.max(height - REST_OF_SCREEN, 280), MAX_BOARD);
+  const board = layOutBoard(boardSize);
+  const middle = (index: number) => board.offset(index) + board.cellSize / 2;
+  const cellAt = (cell: number) => ({
+    x: (boardSize - board.size) / 2 + middle(colOf(cell)),
+    y: STATUS_HEIGHT + middle(rowOf(cell)),
+  });
+  const heartAt = (place: number) => ({ x: HEARTS_LEFT + heartOffset(game, place), y: STATUS_HEIGHT / 2 });
   const full = game.values.every(Boolean);
   const level = DIFFICULTY_NAMES[game.difficulty];
 
@@ -100,7 +114,7 @@ export default function GameScreen() {
       ]}>
       <Stack.Screen options={{ title: isDaily ? `Daily, ${level.toLowerCase()}` : level }} />
 
-      <View style={{ width: boardSize }}>
+      <View style={{ width: boardSize, zIndex: 1 }}>
         <View style={styles.status}>
           <View style={styles.hearts}><Hearts game={game} /></View>
           <Text
@@ -123,6 +137,9 @@ export default function GameScreen() {
           paused={paused}
           onSelect={select}
         />
+        {loss ? (
+          <HeartDust key={loss.id} loss={loss} heartAt={heartAt} cellAt={cellAt(loss.cell)} cellSize={board.cellSize} />
+        ) : null}
       </View>
 
       <View style={styles.controls}>
@@ -195,8 +212,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 24, paddingHorizontal: MARGIN },
   sideBySide: { flexDirection: 'row', justifyContent: 'center', gap: MARGIN * 2 },
-  status: { flexDirection: 'row', alignItems: 'center' },
-  hearts: { flex: 1, paddingLeft: 2 },
+  status: { height: STATUS_HEIGHT, flexDirection: 'row', alignItems: 'center' },
+  hearts: { flex: 1, paddingLeft: HEARTS_LEFT },
   time: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pause: { flex: 1, alignItems: 'flex-end', marginRight: -10 },
   controls: { gap: 12 },

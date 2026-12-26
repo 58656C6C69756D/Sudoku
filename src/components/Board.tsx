@@ -21,14 +21,19 @@ type Props = {
 
 const THREE = [0, 1, 2];
 
+/** The sizes on a board that has to fit in a width, and where a row or column starts. */
+export function layOutBoard(maxSize: number) {
+  const cellSize = PixelRatio.roundToNearestPixel(Math.floor(maxSize - LINES) / 9 - 0.25);
+  const boxSize = cellSize * 3 + THIN * 2;
+  const offset = (index: number) =>
+    THICK + Math.floor(index / 3) * (boxSize + THICK) + (index % 3) * (cellSize + THIN);
+  return { cellSize, boxSize, offset, size: cellSize * 9 + LINES };
+}
+
 export function Board({ game, maxSize, paused, onSelect }: Props) {
   const theme = useTheme();
   const { values, notes, puzzle, solution, selected } = game;
-  const cellSize = PixelRatio.roundToNearestPixel(Math.floor(maxSize - LINES) / 9 - 0.25);
-  const boxSize = cellSize * 3 + THIN * 2;
-
-  const offset = (index: number) =>
-    THICK + Math.floor(index / 3) * (boxSize + THICK) + (index % 3) * (cellSize + THIN);
+  const { cellSize, boxSize, offset } = layOutBoard(maxSize);
 
   /** The latest wave, which starts when a move completes a row, column or box. */
   const [wave, setWave] = useState({ id: 0, cells: [] as number[], origin: 0 });
