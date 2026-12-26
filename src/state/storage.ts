@@ -12,7 +12,7 @@ const V1_KEY = 'sudoku/v1';
 type V1State = {
   game: (Omit<Game, 'date' | 'errors' | 'tryErrors' | 'tries' | 'status'> & { solved: boolean; hints: number }) | null;
   stats: Partial<Stats>;
-  settings: Pick<Settings, 'showMistakes' | 'highlightMatches'> & { haptics: boolean };
+  settings: { haptics: boolean };
 };
 
 /** What version 0.2.0 saved. It could solve a daily puzzle only on its own day. */
@@ -20,7 +20,7 @@ type V2State = {
   games: { classic: Game | null; daily: Game | null };
   daily: Record<DateKey, Omit<DailyResult, 'onTime'>>;
   stats: Partial<Stats>;
-  settings: Omit<Settings, 'theme'>;
+  settings: Pick<Settings, 'vibration'>;
 };
 
 const complete = (state: Partial<AppState>, stats: Partial<Stats>, settings: Partial<Settings>): AppState => ({
@@ -31,13 +31,12 @@ const complete = (state: Partial<AppState>, stats: Partial<Stats>, settings: Par
 });
 
 export function upgradeV1({ game, stats, settings }: V1State): AppState {
-  const { haptics, ...kept } = settings;
   const games: AppState['games'] = {};
   if (game && !game.solved) {
     const { solved, hints, ...rest } = game;
     games.saved = { ...rest, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' };
   }
-  return complete({ games }, stats, haptics ? kept : { ...kept, vibration: 0 });
+  return complete({ games }, stats, settings.haptics ? {} : { vibration: 0 });
 }
 
 export function upgradeV2({ games: old, daily, stats, settings }: V2State): AppState {
@@ -45,7 +44,7 @@ export function upgradeV2({ games: old, daily, stats, settings }: V2State): AppS
   if (old.classic?.status === 'playing') games.saved = old.classic;
   if (old.daily?.status === 'playing' && old.daily.date) games[old.daily.date] = old.daily;
   const results = Object.entries(daily).map(([day, result]) => [day, { ...result, onTime: result.medal !== 'failed' }]);
-  return complete({ games, daily: Object.fromEntries(results) }, stats, settings);
+  return complete({ games, daily: Object.fromEntries(results) }, stats, { vibration: settings.vibration });
 }
 
 export async function loadState(): Promise<AppState> {

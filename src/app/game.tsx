@@ -1,7 +1,7 @@
 import { Redirect, router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board } from '../components/Board';
@@ -11,6 +11,7 @@ import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
+import { SOLVED_WAVE } from '../components/Wave';
 import { describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
 import { currentStreak, DailyDifficulty, MAX_ERRORS } from '../game/daily';
 import { vibrateEnd, vibrateTap } from '../haptics';
@@ -54,6 +55,19 @@ export default function GameScreen() {
     });
     return () => subscription.remove();
   }, []);
+
+  // The dialog waits until the wave has crossed the solved board.
+  const still = useReducedMotion();
+  const dialogDelay = game?.status === 'solved' && !still ? SOLVED_WAVE : 0;
+  const [dialogOpen, setDialogOpen] = useState(false);
+  useEffect(() => {
+    if (!ended) return;
+    const timer = setTimeout(() => setDialogOpen(true), dialogDelay);
+    return () => {
+      clearTimeout(timer);
+      setDialogOpen(false);
+    };
+  }, [ended, dialogDelay]);
 
   const moves = game?.history.length ?? 0;
   const lastMoves = useRef(moves);
@@ -107,9 +121,6 @@ export default function GameScreen() {
         </View>
         <Board
           game={game}
-          // The daily puzzle counts mistakes, so it always shows them.
-          showMistakes={settings.showMistakes || isDaily}
-          highlightMatches={settings.highlightMatches}
           maxSize={boardSize}
           paused={paused}
           onSelect={select}
@@ -125,7 +136,7 @@ export default function GameScreen() {
         ) : null}
       </View>
 
-      <EndDialog id={id} visible={ended && focused} />
+      <EndDialog id={id} visible={ended && dialogOpen && focused} />
     </ScrollView>
   );
 }

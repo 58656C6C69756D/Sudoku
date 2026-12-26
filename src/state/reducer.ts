@@ -37,8 +37,6 @@ export type Stats = Record<Difficulty, DifficultyStats>;
 export type Vibration = 0 | 1 | 2 | 3;
 export type ThemeSetting = 'light' | 'system' | 'dark';
 export type Settings = {
-  showMistakes: boolean;
-  highlightMatches: boolean;
   vibration: Vibration;
   theme: ThemeSetting;
 };
@@ -74,7 +72,7 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
-  settings: { showMistakes: true, highlightMatches: true, vibration: 2, theme: 'system' },
+  settings: { vibration: 2, theme: 'system' },
 };
 
 export const isInProgress = (game: Game | undefined): game is Game => game?.status === 'playing';

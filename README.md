@@ -6,7 +6,7 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - Every puzzle has one solution and can be solved without guessing.
 - A daily puzzle with medals, a calendar and an animated streak.
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
-- Notes, undo, mistake marking, a timer you can pause, and best times.
+- Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
 - Up to three games saved to continue, plus the daily puzzles.
 - A light or dark theme, which follows the phone unless you choose one.
 

@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import Slider from '@react-native-community/slider';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
@@ -9,22 +9,6 @@ import { vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Settings, ThemeSetting, Vibration } from '../state/reducer';
 import { useTheme } from '../theme';
-
-const SWITCHES: { setting: 'showMistakes' | 'highlightMatches'; title: string; detail: string }[] = [
-  {
-    setting: 'showMistakes',
-    title: 'Show mistakes',
-    detail: 'Mark a wrong digit as soon as you enter it. The daily puzzle always does.',
-  },
-  {
-    setting: 'highlightMatches',
-    title: 'Highlight matching digits',
-    detail: 'Select a digit to see everywhere else it appears.',
-  },
-];
-
-/** In a browser, a switch that is on has its own thumb color, which is green unless it's set. */
-const WEB_SWITCH = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {};
 
 const THEME_CHOICES: { value: ThemeSetting; name: string; icon: 'sun' | 'smartphone' | 'moon' }[] = [
   { value: 'light', name: 'Light', icon: 'sun' },
@@ -76,22 +60,6 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
-        {SWITCHES.map(({ setting, title, detail }) => (
-          <View key={setting} style={[styles.row, { borderBottomColor: theme.line }]}>
-            <View style={styles.text}>
-              <Text style={[styles.title, { color: theme.ink }]}>{title}</Text>
-              <Text style={[styles.detail, { color: theme.muted }]}>{detail}</Text>
-            </View>
-            <Switch
-              accessibilityLabel={title}
-              value={settings[setting]}
-              onValueChange={(value) => change({ [setting]: value })}
-              trackColor={{ true: theme.accent, false: theme.line }}
-              thumbColor="#FFFFFF"
-              {...WEB_SWITCH}
-            />
-          </View>
-        ))}
         <View style={styles.slider}>
           <View style={styles.sliderTitle}>
             <Text style={[styles.title, { color: theme.ink }]}>Vibration</Text>
@@ -163,7 +131,7 @@ const styles = StyleSheet.create({
   choiceName: { fontSize: 15, fontWeight: '600' },
   text: { flex: 1 },
   title: { fontSize: 17, fontWeight: '600' },
-  detail: { fontSize: 14, lineHeight: 20, marginTop: 2 },
+  detail: { fontSize: 14 },
   slider: { paddingVertical: 16 },
   sliderTitle: { flexDirection: 'row', justifyContent: 'space-between' },
   track: { height: 40, marginTop: 4 },

@@ -37,6 +37,13 @@ export function countBits(mask: number): number {
 /** The digit in a mask that holds exactly one. */
 export const onlyDigit = (mask: number) => 32 - Math.clz32(mask);
 
+/** The cells of every row, column and box that a move completed, or none. */
+export function newlyCompleted(before: Grid, after: Grid, solution: Grid): number[] {
+  const isComplete = (values: Grid) => (unit: number[]) => unit.every((cell) => values[cell] === solution[cell]);
+  const units = UNITS.filter(isComplete(after)).filter((unit) => !isComplete(before)(unit));
+  return [...new Set(units.flat())];
+}
+
 /** Cells whose digit is repeated in their row, column or box. */
 export function findConflicts(values: Grid): Set<number> {
   const conflicts = new Set<number>();

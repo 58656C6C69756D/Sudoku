@@ -1,5 +1,5 @@
 import { currentStreak } from '../game/daily';
-import { bit } from '../game/grid';
+import { bit, newlyCompleted } from '../game/grid';
 import {
   Action,
   AppState,
@@ -160,12 +160,12 @@ test('a save from version 0.1.0 is kept', () => {
   const state = upgradeV1({
     game: { ...old, solved: false, hints: 1 },
     stats: classic.stats,
-    settings: { showMistakes: false, highlightMatches: true, haptics: false },
+    settings: { haptics: false },
   });
   expect(classicGames(state)).toEqual([
     ['saved', { ...old, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' }],
   ]);
-  expect(state.settings).toEqual({ showMistakes: false, highlightMatches: true, vibration: 0, theme: 'system' });
+  expect(state.settings).toEqual({ vibration: 0, theme: 'system' });
 });
 
 test('a save from version 0.2.0 is kept, with its streak', () => {
@@ -180,4 +180,15 @@ test('a save from version 0.2.0 is kept, with its streak', () => {
   expect(state.games).toEqual({ saved: classic.games[id], [day]: daily.games[day] });
   expect(currentStreak(state.daily, day)).toBe(1);
   expect(state.daily['2026-12-24'].onTime).toBe(false);
+});
+
+test('a move completes the rows, columns and boxes it fills correctly', () => {
+  const before = [...solution];
+  before[0] = 0;
+  const cells = newlyCompleted(before, solution, solution);
+  // The top left cell's row, column and box share some cells.
+  expect(cells).toHaveLength(21);
+  expect(cells).toContain(8);
+  expect(newlyCompleted(before, [(solution[0] % 9) + 1, ...solution.slice(1)], solution)).toEqual([]);
+  expect(newlyCompleted(solution, solution, solution)).toEqual([]);
 });
