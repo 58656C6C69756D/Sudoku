@@ -22,6 +22,7 @@ import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Game, GameId, Move } from '../state/reducer';
 import { useTheme } from '../theme';
+import { useBannerHeight } from '../update/BannerHeight';
 
 const MARGIN = 12;
 const MAX_BOARD = 620;
@@ -36,6 +37,7 @@ export default function GameScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const bannerHeight = useBannerHeight();
   const id = useLocalSearchParams<{ id?: string }>().id ?? '';
   const { state, dispatch, today } = useAppState();
   const { settings } = state;
@@ -106,7 +108,7 @@ export default function GameScreen() {
   if (!game) return <Redirect href="/" />;
 
   const width = window.width - insets.left - insets.right - MARGIN * 2;
-  const height = window.height - insets.top - insets.bottom;
+  const height = window.height - insets.top - insets.bottom - bannerHeight;
   const sideBySide = width > height;
   const boardSize = sideBySide
     ? Math.min(height - 120, width / 2 - MARGIN, MAX_BOARD)

@@ -45,7 +45,7 @@ export type Settings = {
   color: ColorName;
   /** Whether games have a button for hints. */
   hints: boolean;
-  /** Whether the home screen tells about new versions. */
+  /** Whether a banner tells about new versions. */
   updateMessages: boolean;
   /** A new version that the person doesn't want to be told about again. */
   skippedVersion: string | null;

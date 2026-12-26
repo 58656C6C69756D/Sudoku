@@ -10,8 +10,7 @@ import { vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Settings, ThemeSetting, Vibration } from '../state/reducer';
 import { ColorName, COLORS, useTheme } from '../theme';
-import { UpdateDialog } from '../update/UpdateDialog';
-import { INSTALLED_VERSION, useUpdate } from '../update/UpdateProvider';
+import { CAN_INSTALL, INSTALLED_VERSION, useUpdate } from '../update/UpdateProvider';
 
 const THEME_CHOICES: { value: ThemeSetting; name: string; icon: 'sun' | 'smartphone' | 'moon' }[] = [
   { value: 'light', name: 'Light', icon: 'sun' },
@@ -31,8 +30,7 @@ export default function SettingsScreen() {
   const { state, dispatch } = useAppState();
   const { settings } = state;
   const [confirming, setConfirming] = useState(false);
-  const { update } = useUpdate();
-  const [updating, setUpdating] = useState(false);
+  const { update, install, progress } = useUpdate();
 
   const change = (changed: Partial<Settings>) => dispatch({ type: 'changeSettings', settings: changed });
 
@@ -114,7 +112,7 @@ export default function SettingsScreen() {
         <View style={[styles.row, { borderBottomColor: theme.line }]}>
           <View style={styles.text}>
             <Text style={[styles.title, { color: theme.ink }]}>New version messages</Text>
-            <Text style={[styles.detail, { color: theme.muted }]}>Tell you on the home screen when an update is out.</Text>
+            <Text style={[styles.detail, { color: theme.muted }]}>Show a banner when an update is out.</Text>
           </View>
           <Switch
             accessibilityLabel="New version messages"
@@ -155,13 +153,12 @@ export default function SettingsScreen() {
       <Button kind="plain" label="Reset statistics" onPress={() => setConfirming(true)} />
       <View style={styles.version}>
         <Text style={[styles.detail, { color: theme.muted }]}>{`Version ${INSTALLED_VERSION}`}</Text>
-        {update && Platform.OS === 'android' ? (
-          <Button kind="plain" label={`Update to ${update.version}`} onPress={() => setUpdating(true)} />
+        {update && CAN_INSTALL ? (
+          <Button kind="plain" label={`Update to ${update.version}`} disabled={progress !== null} onPress={install} />
         ) : update ? (
           <Text style={[styles.detail, { color: theme.muted }]}>{`Version ${update.version} is available`}</Text>
         ) : null}
       </View>
-      {update ? <UpdateDialog update={update} visible={updating} onLater={() => setUpdating(false)} /> : null}
 
       <Dialog
         visible={confirming}

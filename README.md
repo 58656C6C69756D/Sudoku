@@ -11,7 +11,7 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - A light or dark theme, which follows the phone unless you choose one, in six colors.
 - Three hearts in every game. A mistake takes one and a hint takes two. A mistake without any hearts left ends the game, but you can try it again.
 - Puzzles draw themselves when they start, and lost hearts turn to dust. Animations are skipped if the phone is set to reduce motion.
-- A message when a new version is out. On Android, the app downloads and installs it. The settings show the installed version and can turn these messages off.
+- A banner when a new version is out. On Android, the app downloads and installs it. The settings show the installed version and can turn the banner off.
 - Hints, if you turn them on in the settings.
 
 ## The daily puzzle
