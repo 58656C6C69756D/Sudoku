@@ -160,7 +160,7 @@ function EndDialog({ mode, visible }: { mode: Mode; visible: boolean }) {
       picture={
         result ? (
           <Animated.View entering={ZoomIn.springify().delay(150)}>
-            <Medal medal={result.medal} size={128} ribbon />
+            <Medal medal={result.medal} difficulty={result.difficulty} size={128} ribbon />
           </Animated.View>
         ) : null
       }

@@ -1,17 +1,20 @@
-import Svg, { Circle, G, Path, Polygon } from 'react-native-svg';
+import Svg, { G, Path, Polygon } from 'react-native-svg';
 
-import type { Medal as MedalType } from '../game/daily';
+import type { DailyDifficulty, Medal as MedalType } from '../game/daily';
 
 /**
- * Each medal has its own outline as well as its own color, so they can be told apart
- * at calendar size and without seeing color: a burst, a hexagon, a disc and a broken disc.
+ * The outline shows the level: a disc for hard, a hexagon for expert and a dark-faced burst for
+ * master. The metal and the sign on it show the result: a gold star, a silver sparkle, a bronze
+ * check, or gray and broken in two. So neither depends on seeing color.
  */
-type Props = { medal: MedalType; size: number; ribbon?: boolean };
+type Props = { medal: MedalType; difficulty: DailyDifficulty; size: number; ribbon?: boolean };
+
+type Point = [x: number, y: number];
 
 const C = 32;
 
-/** Points around the middle, starting from the top. Radii are used in turn. */
-function ring(count: number, radii: number[]): [number, number][] {
+/** Points around the middle, clockwise from the top. Radii are used in turn. */
+function ring(count: number, radii: number[]): Point[] {
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * 2 * Math.PI - Math.PI / 2;
     const radius = radii[i % radii.length];
@@ -19,82 +22,104 @@ function ring(count: number, radii: number[]): [number, number][] {
   });
 }
 
-const toPoints = (points: [number, number][]) => points.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ');
-/** The right half of a shape that is symmetrical, for the shaded side. */
-const rightHalf = (points: [number, number][]) => toPoints(points.slice(0, points.length / 2 + 1));
+const toText = (points: Point[]) => points.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ');
 
-const BURST = ring(24, [30, 26]);
-const STAR = ring(10, [15, 6.4]);
-const HEXAGON = ring(6, [30]);
-const INNER_HEXAGON = ring(6, [22]);
-const SPARKLE = ring(8, [14, 5]);
+/** Every outline has a point at the top and one at the bottom, so it splits evenly there. */
+const rightHalf = (points: Point[]) => points.slice(0, points.length / 2 + 1);
+const leftHalf = (points: Point[]) => [...points.slice(points.length / 2), points[0]];
 
-const GOLD = { base: '#F5B921', shade: '#E09F0B', face: '#FFDD75', mark: '#8A5A00', ribbon: '#2456E6', fold: '#1A3FB0' };
-const SILVER = { base: '#AEB7C4', shade: '#939EAD', face: '#E3E8EF', mark: '#4C5768', ribbon: '#5C6BC0', fold: '#434F9A' };
-const BRONZE = { base: '#CB8250', shade: '#B26A39', face: '#EDB88F', mark: '#6B3413', ribbon: '#B4504E', fold: '#8E3937' };
+/** The crack in a broken medal, from top to bottom. */
+const CRACK: Point[] = [[28, 18], [35, 26], [26, 37], [35, 46]];
+const brokenRight = (points: Point[]) => toText([...rightHalf(points), ...[...CRACK].reverse()]);
+const brokenLeft = (points: Point[]) => toText([...leftHalf(points), ...CRACK]);
 
-function Ribbon({ color, fold }: { color: string; fold: string }) {
+const SHAPES: Record<DailyDifficulty, { rim: Point[]; face: Point[] }> = {
+  hard: { rim: ring(60, [29]), face: ring(60, [21.5]) },
+  expert: { rim: ring(6, [31]), face: ring(6, [22.5]) },
+  master: { rim: ring(24, [31, 26]), face: ring(60, [20.5]) },
+};
+
+const METALS = {
+  gold: { rim: '#F5B921', shade: '#DE9C08', face: '#FFDF7E', sign: '#8A5A00', bright: '#FFCF45' },
+  silver: { rim: '#AEB7C4', shade: '#929DAD', face: '#E6EAF0', sign: '#4C5768', bright: '#E3E9F2' },
+  bronze: { rim: '#CB8250', shade: '#AF6737', face: '#EFBD96', sign: '#6B3413', bright: '#F0A776' },
+};
+const MASTER_FACE = '#23242E';
+
+const RIBBONS: Record<DailyDifficulty, { front: string; back: string }> = {
+  hard: { front: '#3B74F0', back: '#2756C4' },
+  expert: { front: '#8058D8', back: '#6240B0' },
+  master: { front: '#D2394F', back: '#A3283B' },
+};
+
+const STAR = toText(ring(10, [14.5, 6.2]));
+const SPARKLE = toText(ring(8, [15, 5]));
+
+function Sign({ medal, color }: { medal: keyof typeof METALS; color: string }) {
+  if (medal === 'bronze') {
+    return (
+      <Path
+        d="M22.5 32.5l6.5 6.5 12.5-13.5"
+        fill="none"
+        stroke={color}
+        strokeWidth={5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    );
+  }
+  const points = medal === 'gold' ? STAR : SPARKLE;
+  return <Polygon points={points} fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />;
+}
+
+function Whole({ medal, difficulty }: { medal: keyof typeof METALS; difficulty: DailyDifficulty }) {
+  const { rim, face } = SHAPES[difficulty];
+  const metal = METALS[medal];
+  const master = difficulty === 'master';
   return (
     <G>
-      <Polygon points="16,44 32,50 25,80 18.5,72 8,74" fill={color} />
-      <Polygon points="48,44 32,50 39,80 45.5,72 56,74" fill={fold} />
+      <Polygon points={toText(rim)} fill={metal.rim} />
+      <Polygon points={toText(rightHalf(rim))} fill={metal.shade} />
+      <Polygon points={toText(face)} fill={master ? MASTER_FACE : metal.face} />
+      <Sign medal={medal} color={master ? metal.bright : metal.sign} />
     </G>
   );
 }
 
-function Face({ medal }: { medal: MedalType }) {
-  switch (medal) {
-    case 'gold':
-      return (
-        <G>
-          <Polygon points={toPoints(BURST)} fill={GOLD.base} stroke={GOLD.base} strokeWidth={2} strokeLinejoin="round" />
-          <Polygon points={rightHalf(BURST)} fill={GOLD.shade} />
-          <Circle cx={C} cy={C} r={21} fill={GOLD.face} />
-          <Polygon points={toPoints(STAR)} fill={GOLD.mark} stroke={GOLD.mark} strokeWidth={2} strokeLinejoin="round" />
-        </G>
-      );
-    case 'silver':
-      return (
-        <G>
-          <Polygon points={toPoints(HEXAGON)} fill={SILVER.base} stroke={SILVER.base} strokeWidth={3} strokeLinejoin="round" />
-          <Polygon points={rightHalf(HEXAGON)} fill={SILVER.shade} />
-          <Polygon points={toPoints(INNER_HEXAGON)} fill={SILVER.face} stroke={SILVER.face} strokeWidth={2} strokeLinejoin="round" />
-          <Polygon points={toPoints(SPARKLE)} fill={SILVER.mark} stroke={SILVER.mark} strokeWidth={1.5} strokeLinejoin="round" />
-        </G>
-      );
-    case 'bronze':
-      return (
-        <G>
-          <Circle cx={C} cy={C} r={28} fill={BRONZE.base} />
-          <Path d="M32 4a28 28 0 0 1 0 56z" fill={BRONZE.shade} />
-          <Circle cx={C} cy={C} r={21} fill={BRONZE.face} />
-          <Path d="M22.5 32.5l6.5 6.5 12.5-13.5" fill="none" stroke={BRONZE.mark} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-        </G>
-      );
-    case 'failed':
-      return (
-        <G>
-          <G transform="rotate(-7 32 32) translate(-2.5 0)">
-            <Path d="M33 4A28 28 0 0 0 30 60L35 47 26 37 35 26 28 16z" fill="#8E8E98" />
-            <Path d="M31 12A20.5 20.5 0 0 0 28 52L30.5 48 21 37 30 26 24 16.5z" fill="#A9A9B2" />
-          </G>
-          <G transform="rotate(7 32 32) translate(2.5 0)">
-            <Path d="M33 4A28 28 0 0 1 30 60L35 47 26 37 35 26 28 16z" fill="#73737D" />
-          </G>
-        </G>
-      );
-  }
+function Broken({ difficulty }: { difficulty: DailyDifficulty }) {
+  const { rim, face } = SHAPES[difficulty];
+  const master = difficulty === 'master';
+  return (
+    <G>
+      <G transform="rotate(-6 32 32) translate(-2 0)">
+        <Polygon points={brokenLeft(rim)} fill="#9A9AA4" />
+        <Polygon points={brokenLeft(face)} fill={master ? '#55555F' : '#B9B9C1'} />
+      </G>
+      <G transform="rotate(6 32 32) translate(2 0)">
+        <Polygon points={brokenRight(rim)} fill="#7C7C86" />
+        <Polygon points={brokenRight(face)} fill={master ? '#484851' : '#A3A3AD'} />
+      </G>
+    </G>
+  );
 }
 
-const RIBBONS = { gold: GOLD, silver: SILVER, bronze: BRONZE };
-
-export function Medal({ medal, size, ribbon = false }: Props) {
-  const colors = medal === 'failed' || !ribbon ? null : RIBBONS[medal];
+export function Medal({ medal, difficulty, size, ribbon = false }: Props) {
+  const colors = ribbon && medal !== 'failed' ? RIBBONS[difficulty] : null;
   const height = colors ? 82 : 64;
   return (
-    <Svg width={size} height={(size * height) / 64} viewBox={`0 0 64 ${height}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {colors ? <Ribbon color={colors.ribbon} fold={colors.fold} /> : null}
-      <Face medal={medal} />
+    <Svg
+      width={size}
+      height={(size * height) / 64}
+      viewBox={`0 0 64 ${height}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants">
+      {colors ? (
+        <G>
+          <Polygon points="16,44 32,50 25,80 18.5,72 8,74" fill={colors.front} />
+          <Polygon points="48,44 32,50 39,80 45.5,72 56,74" fill={colors.back} />
+        </G>
+      ) : null}
+      {medal === 'failed' ? <Broken difficulty={difficulty} /> : <Whole medal={medal} difficulty={difficulty} />}
     </Svg>
   );
 }

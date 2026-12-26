@@ -1,4 +1,4 @@
-import { Difficulty, generatePuzzle, Puzzle } from './generator';
+import { generatePuzzle, Puzzle } from './generator';
 
 /** A calendar day in the phone's own time zone, written as "2026-12-31" so that days sort as text. */
 export type DateKey = string;
@@ -6,8 +6,12 @@ export type DateKey = string;
 export type Medal = 'gold' | 'silver' | 'bronze' | 'failed';
 export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'failed'];
 
-export type DailyResult = { medal: Medal; errors: number; seconds: number; difficulty: Difficulty };
+export type DailyResult = { medal: Medal; errors: number; seconds: number; difficulty: DailyDifficulty };
 export type DailyResults = Record<DateKey, DailyResult>;
+
+/** The levels to choose from each day. */
+export const DAILY_DIFFICULTIES = ['hard', 'expert', 'master'] as const;
+export type DailyDifficulty = (typeof DAILY_DIFFICULTIES)[number];
 
 /** One more mistake than this ends the daily puzzle. */
 export const MAX_ERRORS = 3;
@@ -29,11 +33,6 @@ export function addDays(key: DateKey, days: number): DateKey {
   return toDateKey(date);
 }
 
-/** Gets harder through the week, from Sunday to Saturday. */
-const BY_WEEKDAY: Difficulty[] = ['easy', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];
-
-export const dailyDifficulty = (key: DateKey) => BY_WEEKDAY[fromDateKey(key).getDay()];
-
 /** A random sequence that is always the same for the same text. */
 export function seededRandom(text: string): () => number {
   let seed = 0x811c9dc5;
@@ -46,9 +45,9 @@ export function seededRandom(text: string): () => number {
   };
 }
 
-/** The day's puzzle, which is the same on every phone. */
-export const generateDailyPuzzle = (key: DateKey): Promise<Puzzle> =>
-  generatePuzzle(dailyDifficulty(key), seededRandom(`daily ${key}`));
+/** The day's puzzle for a level, which is the same on every phone. */
+export const generateDailyPuzzle = (key: DateKey, difficulty: DailyDifficulty): Promise<Puzzle> =>
+  generatePuzzle(difficulty, seededRandom(`daily ${key} ${difficulty}`));
 
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';

@@ -9,7 +9,7 @@ import { Day } from '../components/Day';
 import { Dialog } from '../components/Dialog';
 import { IconButton } from '../components/IconButton';
 import { countDays, countMistakes, DIFFICULTY_NAMES, formatTime } from '../format';
-import { addDays, currentStreak, dailyDifficulty } from '../game/daily';
+import { addDays, currentStreak } from '../game/daily';
 import { DIFFICULTIES, Difficulty, generatePuzzle } from '../game/generator';
 import { useAppState } from '../state/AppStateProvider';
 import { DifficultyStats, isInProgress } from '../state/reducer';
@@ -100,10 +100,10 @@ function DailyCard() {
   const detail = result
     ? result.medal === 'failed'
       ? 'Not solved today. A new one comes tomorrow.'
-      : `Solved in ${formatTime(result.seconds)} with ${countMistakes(result.errors)}`
+      : `${DIFFICULTY_NAMES[result.difficulty]} solved in ${formatTime(result.seconds)} with ${countMistakes(result.errors)}`
     : isInProgress(game)
-      ? `In progress, ${formatTime(game.seconds)} played`
-      : `Today's puzzle is ${DIFFICULTY_NAMES[dailyDifficulty(today)].toLowerCase()}`;
+      ? `${DIFFICULTY_NAMES[game.difficulty]} in progress, ${formatTime(game.seconds)} played`
+      : 'Choose a level and earn a medal';
 
   return (
     <Pressable

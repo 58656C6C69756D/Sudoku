@@ -5,6 +5,7 @@ export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   medium: 'Medium',
   hard: 'Hard',
   expert: 'Expert',
+  master: 'Master',
 };
 
 /** 75 becomes "1:15" and 3675 becomes "1:01:15". */

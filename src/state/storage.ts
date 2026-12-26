@@ -23,7 +23,7 @@ export function upgradeV1({ game, stats, settings }: V1State): AppState {
   return {
     ...initialState,
     games: { classic, daily: null },
-    stats,
+    stats: { ...initialState.stats, ...stats },
     settings: { ...initialState.settings, ...kept, vibration: haptics ? 1 : 0 },
   };
 }
@@ -33,7 +33,12 @@ export async function loadState(): Promise<AppState> {
     const saved = await AsyncStorage.getItem(KEY);
     if (saved) {
       const state = JSON.parse(saved) as AppState;
-      return { ...initialState, ...state, settings: { ...initialState.settings, ...state.settings } };
+      return {
+        ...initialState,
+        ...state,
+        stats: { ...initialState.stats, ...state.stats },
+        settings: { ...initialState.settings, ...state.settings },
+      };
     }
     const old = await AsyncStorage.getItem(V1_KEY);
     return old ? upgradeV1(JSON.parse(old) as V1State) : initialState;

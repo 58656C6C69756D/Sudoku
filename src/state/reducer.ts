@@ -1,5 +1,5 @@
-import { DailyResults, DateKey, MAX_ERRORS, medalForErrors } from '../game/daily';
-import type { Difficulty, Puzzle } from '../game/generator';
+import { DailyDifficulty, DailyResults, DateKey, MAX_ERRORS, medalForErrors } from '../game/daily';
+import { DIFFICULTIES, Difficulty, Puzzle } from '../game/generator';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 
 /** A classic game and the daily puzzle can be in progress at the same time. */
@@ -49,18 +49,14 @@ export type Move =
 export type Action =
   | { type: 'restore'; state: AppState }
   | { type: 'startClassic'; difficulty: Difficulty; puzzle: Puzzle }
-  | { type: 'startDaily'; date: DateKey; difficulty: Difficulty; puzzle: Puzzle }
+  | { type: 'startDaily'; date: DateKey; difficulty: DailyDifficulty; puzzle: Puzzle }
   | { type: 'play'; mode: Mode; move: Move }
   | { type: 'newDay'; today: DateKey }
   | { type: 'changeSettings'; settings: Partial<Settings> }
   | { type: 'resetStats' };
 
-const emptyStats = (): Stats => ({
-  easy: { solved: 0, bestSeconds: null },
-  medium: { solved: 0, bestSeconds: null },
-  hard: { solved: 0, bestSeconds: null },
-  expert: { solved: 0, bestSeconds: null },
-});
+const emptyStats = () =>
+  Object.fromEntries(DIFFICULTIES.map((level) => [level, { solved: 0, bestSeconds: null }])) as Stats;
 
 export const initialState: AppState = {
   games: { classic: null, daily: null },
@@ -168,7 +164,9 @@ function finish(state: AppState, mode: Mode, finished: Game): AppState {
   const games = { ...state.games, [mode]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
-    return { ...state, games, daily: { ...state.daily, [date]: { medal, errors, seconds, difficulty } } };
+    // Only startDaily sets a date, and it takes only the daily levels.
+    const result = { medal, errors, seconds, difficulty: difficulty as DailyDifficulty };
+    return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
   const { solved, bestSeconds } = state.stats[difficulty];
   const best = Math.min(seconds, bestSeconds ?? Infinity);

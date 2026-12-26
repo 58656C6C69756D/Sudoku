@@ -15,7 +15,7 @@ const play = (state: AppState, mode: Mode, ...moves: Move[]) =>
   run(state, ...moves.map((move): Action => ({ type: 'play', mode, move })));
 
 const classic = run(initialState, { type: 'startClassic', difficulty: 'easy', puzzle: puzzles });
-const daily = run(initialState, { type: 'startDaily', date: day, difficulty: 'easy', puzzle: puzzles });
+const daily = run(initialState, { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles });
 const select = (cell: number): Move => ({ type: 'select', cell });
 const digit = (value: number): Move => ({ type: 'digit', digit: value });
 
@@ -83,7 +83,7 @@ test.each([
   [3, 'bronze'],
 ])('a daily puzzle solved with %i mistakes gets %s', (errors, medal) => {
   const won = solve(makeErrors(daily, 'daily', errors), 'daily');
-  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, difficulty: 'easy' } });
+  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, difficulty: 'master' } });
   expect(won.stats).toEqual(initialState.stats);
 });
 
@@ -91,7 +91,7 @@ test('a fourth mistake fails the daily puzzle, with no second try that day', () 
   const failed = play(makeErrors(daily, 'daily', 3), 'daily', select(2), digit(1));
   expect(failed.games.daily!.status).toBe('failed');
   expect(failed.daily[day].medal).toBe('failed');
-  expect(run(failed, { type: 'startDaily', date: day, difficulty: 'easy', puzzle: puzzles })).toBe(failed);
+  expect(run(failed, { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles })).toBe(failed);
 });
 
 test('a daily puzzle left unfinished fails when the next day comes', () => {

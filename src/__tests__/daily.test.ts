@@ -2,6 +2,7 @@ import {
   addDays,
   bestStreak,
   currentStreak,
+  DAILY_DIFFICULTIES,
   DailyResults,
   generateDailyPuzzle,
   Medal,
@@ -10,13 +11,13 @@ import {
 
 const results = (days: Record<string, Medal>): DailyResults =>
   Object.fromEntries(
-    Object.entries(days).map(([day, medal]) => [day, { medal, errors: 0, seconds: 60, difficulty: 'easy' }]),
+    Object.entries(days).map(([day, medal]) => [day, { medal, errors: 0, seconds: 60, difficulty: 'hard' }]),
   );
 
-test('a day always has the same puzzle, and the next day has another', async () => {
-  const first = await generateDailyPuzzle('2026-12-28');
-  expect(await generateDailyPuzzle('2026-12-28')).toEqual(first);
-  expect((await generateDailyPuzzle('2026-12-29')).solution).not.toEqual(first.solution);
+test.each(DAILY_DIFFICULTIES)('a day always has the same %s puzzle, and the next day has another', async (level) => {
+  const first = await generateDailyPuzzle('2026-12-28', level);
+  expect(await generateDailyPuzzle('2026-12-28', level)).toEqual(first);
+  expect((await generateDailyPuzzle('2026-12-29', level)).solution).not.toEqual(first.solution);
 });
 
 test('counts days across months, years and leap days', () => {

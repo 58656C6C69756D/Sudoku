@@ -2,7 +2,7 @@
 
 A sudoku app for Android and iOS, built with Expo and React Native from one codebase.
 
-- Four levels, with unlimited puzzles made on the phone. It works offline.
+- Five levels, from easy to master, with practically endless puzzles. It works offline.
 - Every puzzle has one solution and can be solved without guessing.
 - A daily puzzle with medals, streaks and a calendar.
 - Notes, undo, mistake marking, a timer you can pause, and best times.
@@ -10,14 +10,16 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 
 ## The daily puzzle
 
-Everyone gets the same puzzle on the same day. It gets harder through the week, from easy on Sunday to expert on Saturday. You have one try, until midnight.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have one try, until midnight.
 
 | Medal | Result |
 | --- | --- |
-| Gold burst | Solved with no mistakes |
-| Silver hexagon | Solved with 1 mistake |
-| Bronze disc | Solved with 2 or 3 mistakes |
-| Broken disc | A fourth mistake, or started and not finished that day |
+| Gold star | Solved with no mistakes |
+| Silver sparkle | Solved with 1 mistake |
+| Bronze check | Solved with 2 or 3 mistakes |
+| Broken in two | A fourth mistake, or started and not finished that day |
+
+The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
 
 Days you never started have no medal. A streak counts days solved in a row, whichever medal you got.
 
@@ -69,4 +71,15 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 - `src/state`: the rules of play, statistics, settings and saving.
 - `src/components` and `src/app`: the board, controls and screens.
 
-The levels are set by the solving techniques a puzzle needs, in `RULES` in `src/game/generator.ts`.
+## How the levels work
+
+A level is set by the solving techniques a puzzle needs:
+
+| Level | Needs |
+| --- | --- |
+| Easy, medium | Single candidates only, with 40 or 30 clues |
+| Hard | Locked candidates or pairs |
+| Expert | Triples or an X-wing |
+| Master | A swordfish, XY-wing or XYZ-wing |
+
+Expert and master puzzles are rare, so they come from a collection in `src/game/bank`, found by `scripts/find-puzzles.ts`. The app disguises each one by swapping digits, rows and columns, so it looks new every time.

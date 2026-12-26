@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DailyResult, DateKey, fromDateKey } from '../game/daily';
-import { formatDay } from '../format';
+import { DIFFICULTY_NAMES, formatDay } from '../format';
 import { useTheme } from '../theme';
 import { Medal } from './Medal';
 import { MEDAL_NAMES } from './medals';
@@ -23,7 +23,7 @@ export function Day({ day, today, result, selected = false, onPress }: Props) {
   const date = fromDateKey(day);
   const isToday = day === today;
   const future = day > today;
-  const status = result ? MEDAL_NAMES[result.medal] : future ? 'not open yet' : isToday ? 'today' : 'not played';
+  const status = result ? `${DIFFICULTY_NAMES[result.difficulty]}, ${MEDAL_NAMES[result.medal]}` : future ? 'not open yet' : isToday ? 'today' : 'not played';
 
   return (
     <Pressable
@@ -35,7 +35,7 @@ export function Day({ day, today, result, selected = false, onPress }: Props) {
       onPress={onPress}
       style={[styles.day, selected && { backgroundColor: theme.pressed }]}>
       {result ? (
-        <Medal medal={result.medal} size={MARK} />
+        <Medal medal={result.medal} difficulty={result.difficulty} size={MARK} />
       ) : (
         <View
           style={[

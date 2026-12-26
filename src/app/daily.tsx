@@ -1,29 +1,28 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { Calendar } from '../components/Calendar';
 import { Medal } from '../components/Medal';
-import { MEDAL_NAMES } from '../components/medals';
+import { MedalCollection } from '../components/MedalCollection';
 import { countDays, countMistakes, DIFFICULTY_NAMES, formatDay, formatTime } from '../format';
 import {
   bestStreak,
   currentStreak,
-  dailyDifficulty,
+  DAILY_DIFFICULTIES,
+  DailyDifficulty,
   DateKey,
   fromDateKey,
   generateDailyPuzzle,
   MAX_ERRORS,
-  MEDALS,
 } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
 import { isInProgress } from '../state/reducer';
 import { useTheme } from '../theme';
 
 export default function DailyScreen() {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { state, today } = useAppState();
   const { daily } = state;
@@ -31,7 +30,6 @@ export default function DailyScreen() {
   const [picked, setPicked] = useState<DateKey | null>(null);
   const [month, setMonth] = useState(today);
   const selected = picked ?? today;
-  const monthResults = Object.keys(daily).filter((day) => day.slice(0, 7) === month.slice(0, 7));
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
@@ -51,17 +49,7 @@ export default function DailyScreen() {
         onChangeMonth={setMonth}
       />
 
-      <View style={[styles.legend, { borderTopColor: theme.line }]}>
-        {MEDALS.map((medal) => (
-          <View key={medal} accessible style={styles.legendRow}>
-            <Medal medal={medal} size={30} />
-            <Text style={[styles.legendName, { color: theme.ink }]}>{MEDAL_NAMES[medal]}</Text>
-            <Text style={[styles.legendCount, { color: theme.muted }]}>
-              {monthResults.filter((day) => daily[day].medal === medal).length}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <MedalCollection results={daily} />
     </ScrollView>
   );
 }
@@ -73,47 +61,77 @@ function DayPanel({ day }: { day: DateKey }) {
   const [creating, setCreating] = useState(false);
   const result = state.daily[day];
   const game = state.games.daily;
-  const difficulty = result?.difficulty ?? dailyDifficulty(day);
   const playing = isInProgress(game) && game.date === day;
+  const choosing = day === today && !result && !playing;
+  const [level, setLevel] = useState<DailyDifficulty>('hard');
 
   const play = async () => {
     if (!playing) {
       setCreating(true);
-      const puzzle = await generateDailyPuzzle(day);
-      dispatch({ type: 'startDaily', date: day, difficulty, puzzle });
+      const puzzle = await generateDailyPuzzle(day, level);
+      dispatch({ type: 'startDaily', date: day, difficulty: level, puzzle });
       setCreating(false);
     }
     router.push('/game?mode=daily');
   };
 
   let detail: string;
-  if (result?.medal === 'failed') {
-    detail = result.errors > MAX_ERRORS ? 'Ended by a fourth mistake' : 'Not finished that day';
-  } else if (result) detail = `Solved in ${formatTime(result.seconds)} with ${countMistakes(result.errors)}`;
-  else if (playing) detail = `${formatTime(game.seconds)} played, ${countMistakes(game.errors)}`;
-  else if (day === today) detail = 'One try. Solve it before midnight. A fourth mistake ends it.';
+  if (result) {
+    const outcome =
+      result.medal !== 'failed'
+        ? `Solved in ${formatTime(result.seconds)} with ${countMistakes(result.errors)}`
+        : result.errors > MAX_ERRORS
+          ? 'Ended by a fourth mistake'
+          : 'Not finished that day';
+    detail = `${DIFFICULTY_NAMES[result.difficulty]}. ${outcome}`;
+  } else if (playing) {
+    detail = `${DIFFICULTY_NAMES[game.difficulty]}. ${formatTime(game.seconds)} played, ${countMistakes(game.errors)}`;
+  } else if (choosing) detail = 'Choose one level. You have until midnight, and a fourth mistake ends it.';
   else detail = 'Not played';
 
   return (
     <View style={[styles.panel, { backgroundColor: theme.surface }]}>
-      {result ? <Medal medal={result.medal} size={76} ribbon /> : null}
-      <View style={styles.panelText}>
-        <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.ink }]}>
-          {day === today ? 'Today' : formatDay(fromDateKey(day))}
-        </Text>
-        <Text style={[styles.panelDetail, { color: theme.muted }]}>
-          {`${DIFFICULTY_NAMES[difficulty]}. ${detail}`}
-        </Text>
-        {day === today && !result ? (
-          <View style={styles.play}>
-            <Button
-              label={creating ? 'Making the puzzle…' : playing ? 'Continue' : 'Play'}
-              disabled={creating}
-              onPress={play}
-            />
-          </View>
-        ) : null}
+      <View style={styles.panelTop}>
+        {result ? <Medal medal={result.medal} difficulty={result.difficulty} size={76} ribbon /> : null}
+        <View style={styles.panelText}>
+          <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.ink }]}>
+            {day === today ? 'Today' : formatDay(fromDateKey(day))}
+          </Text>
+          <Text style={[styles.panelDetail, { color: theme.muted }]}>{detail}</Text>
+        </View>
       </View>
+      {choosing ? (
+        <View accessibilityRole="radiogroup" style={styles.levels}>
+          {DAILY_DIFFICULTIES.map((option) => {
+            const chosen = option === level;
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="radio"
+                accessibilityLabel={DIFFICULTY_NAMES[option]}
+                accessibilityState={{ checked: chosen, disabled: creating }}
+                disabled={creating}
+                onPress={() => setLevel(option)}
+                style={[
+                  styles.level,
+                  { backgroundColor: theme.background, borderColor: chosen ? theme.accent : 'transparent' },
+                ]}>
+                <Medal medal="gold" difficulty={option} size={48} />
+                <Text maxFontSizeMultiplier={1.3} style={[styles.levelName, { color: chosen ? theme.accent : theme.ink }]}>
+                  {DIFFICULTY_NAMES[option]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {choosing || playing ? (
+        <Button
+          label={creating ? 'Making the puzzle…' : playing ? 'Continue' : `Play ${DIFFICULTY_NAMES[level].toLowerCase()}`}
+          disabled={creating}
+          onPress={play}
+        />
+      ) : null}
     </View>
   );
 }
@@ -130,17 +148,16 @@ function Figure({ value, label }: { value: string; label: string }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 8, gap: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  panel: { flexDirection: 'row', alignItems: 'center', gap: 20, borderRadius: 24, padding: 20 },
+  panel: { gap: 16, borderRadius: 24, padding: 20 },
+  panelTop: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   panelText: { flex: 1 },
   panelTitle: { fontSize: 22, fontWeight: '700' },
   panelDetail: { fontSize: 15, lineHeight: 21, marginTop: 4 },
-  play: { marginTop: 16 },
+  levels: { flexDirection: 'row', gap: 10 },
+  level: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 16, borderWidth: 2 },
+  levelName: { fontSize: 15, fontWeight: '600' },
   streaks: { flexDirection: 'row' },
   figure: { flex: 1 },
   figureValue: { fontSize: 24, fontWeight: '700' },
   figureLabel: { fontSize: 14, marginTop: 2 },
-  legend: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16, gap: 12 },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  legendName: { flex: 1, fontSize: 16 },
-  legendCount: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });
