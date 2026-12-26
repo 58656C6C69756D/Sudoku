@@ -33,26 +33,15 @@ export const Cell = memo(function Cell(props: Props) {
   const { cell, size, value, notes, given, wrong, highlight, matchDigit, theme, onSelect } = props;
   const selected = highlight === 'selected';
   const background = selected
-    ? theme.marker
+    ? theme.selected
     : wrong
       ? theme.errorBackground
       : highlight === 'match'
         ? theme.match
         : highlight === 'related'
           ? theme.related
-          : theme.surface;
-  // The marker is bright in both themes, so on it the digits always use their light-theme colors.
-  const color = selected
-    ? wrong
-      ? '#A32212'
-      : given
-        ? theme.onMarker
-        : '#075440'
-    : wrong
-      ? theme.error
-      : given
-        ? theme.ink
-        : theme.accent;
+          : theme.background;
+  const color = wrong ? theme.error : given ? theme.ink : theme.accent;
 
   return (
     <Pressable
@@ -65,7 +54,7 @@ export const Cell = memo(function Cell(props: Props) {
       {value ? (
         <Text
           allowFontScaling={false}
-          style={{ color, fontSize: size * 0.6, lineHeight: size * 0.78, fontWeight: given ? '700' : '500' }}>
+          style={{ color, fontSize: size * 0.6, lineHeight: size * 0.78, fontWeight: given ? '600' : '500' }}>
           {value}
         </Text>
       ) : notes ? (
@@ -79,7 +68,7 @@ export const Cell = memo(function Cell(props: Props) {
                 {
                   fontSize: size * 0.25,
                   lineHeight: size * 0.31,
-                  color: selected ? theme.onMarker : digit === matchDigit ? theme.accent : theme.muted,
+                  color: digit === matchDigit ? theme.accent : theme.muted,
                   fontWeight: digit === matchDigit ? '800' : '500',
                 },
               ]}>

@@ -203,8 +203,3 @@ export function solveWithLogic(puzzle: Grid, maxLevel: Level = 3): LogicResult {
     }
   }
 }
-
-/** An empty cell that can be worked out right now from the digits on the board, if there is one. */
-export function findNextCell(values: Grid): number | null {
-  return findSingle(createBoard(values))?.[0] ?? null;
-}

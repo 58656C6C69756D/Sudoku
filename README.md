@@ -4,8 +4,22 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 
 - Four levels, with unlimited puzzles made on the phone. It works offline.
 - Every puzzle has one solution and can be solved without guessing.
-- Notes, undo, hints, mistake marking, a timer you can pause, and best times.
+- A daily puzzle with medals, streaks and a calendar.
+- Notes, undo, mistake marking, a timer you can pause, and best times.
 - Your game is saved as you play. Light and dark themes follow the phone.
+
+## The daily puzzle
+
+Everyone gets the same puzzle on the same day. It gets harder through the week, from easy on Sunday to expert on Saturday. You have one try, until midnight.
+
+| Medal | Result |
+| --- | --- |
+| Gold burst | Solved with no mistakes |
+| Silver hexagon | Solved with 1 mistake |
+| Bronze disc | Solved with 2 or 3 mistakes |
+| Broken disc | A fourth mistake, or started and not finished that day |
+
+Days you never started have no medal. A streak counts days solved in a row, whichever medal you got.
 
 ## Run it
 
@@ -51,7 +65,7 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 ## Where things are
 
-- `src/game`: the puzzle generator and solver. It has no user interface code.
+- `src/game`: the puzzle generator, the solver and the daily puzzle's medals and streaks. It has no user interface code.
 - `src/state`: the rules of play, statistics, settings and saving.
 - `src/components` and `src/app`: the board, controls and screens.
 

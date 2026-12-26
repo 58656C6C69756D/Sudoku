@@ -1,0 +1,80 @@
+import { Difficulty, generatePuzzle, Puzzle } from './generator';
+
+/** A calendar day in the phone's own time zone, written as "2026-12-31" so that days sort as text. */
+export type DateKey = string;
+
+export type Medal = 'gold' | 'silver' | 'bronze' | 'failed';
+export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'failed'];
+
+export type DailyResult = { medal: Medal; errors: number; seconds: number; difficulty: Difficulty };
+export type DailyResults = Record<DateKey, DailyResult>;
+
+/** One more mistake than this ends the daily puzzle. */
+export const MAX_ERRORS = 3;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export const toDateKey = (date: Date): DateKey =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/** Noon, so that adding days never lands on another date when the clocks change. */
+export function fromDateKey(key: DateKey): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+export function addDays(key: DateKey, days: number): DateKey {
+  const date = fromDateKey(key);
+  date.setDate(date.getDate() + days);
+  return toDateKey(date);
+}
+
+/** Gets harder through the week, from Sunday to Saturday. */
+const BY_WEEKDAY: Difficulty[] = ['easy', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];
+
+export const dailyDifficulty = (key: DateKey) => BY_WEEKDAY[fromDateKey(key).getDay()];
+
+/** A random sequence that is always the same for the same text. */
+export function seededRandom(text: string): () => number {
+  let seed = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 0x01000193);
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The day's puzzle, which is the same on every phone. */
+export const generateDailyPuzzle = (key: DateKey): Promise<Puzzle> =>
+  generatePuzzle(dailyDifficulty(key), seededRandom(`daily ${key}`));
+
+export function medalForErrors(errors: number): Medal {
+  if (errors === 0) return 'gold';
+  if (errors === 1) return 'silver';
+  return errors <= MAX_ERRORS ? 'bronze' : 'failed';
+}
+
+const isSolved = (result: DailyResult | undefined) => result !== undefined && result.medal !== 'failed';
+
+/** Days solved in a row up to today. A puzzle still to be solved today doesn't break the streak. */
+export function currentStreak(results: DailyResults, today: DateKey): number {
+  let day = results[today] ? today : addDays(today, -1);
+  let streak = 0;
+  for (; isSolved(results[day]); day = addDays(day, -1)) streak++;
+  return streak;
+}
+
+export function bestStreak(results: DailyResults): number {
+  let best = 0;
+  let streak = 0;
+  let previous: DateKey | null = null;
+  for (const day of Object.keys(results).sort()) {
+    if (!isSolved(results[day])) continue;
+    streak = previous !== null && addDays(previous, 1) === day ? streak + 1 : 1;
+    best = Math.max(best, streak);
+    previous = day;
+  }
+  return best;
+}

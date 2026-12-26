@@ -19,13 +19,14 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.background },
-          headerTintColor: theme.accent,
-          headerTitleStyle: { color: theme.ink },
+          headerTintColor: theme.ink,
+          headerTitleAlign: 'center',
           headerShadowVisible: false,
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="index" options={{ title: 'Sudoku', headerShown: false }} />
+        <Stack.Screen name="daily" options={{ title: 'Daily puzzle' }} />
         <Stack.Screen name="game" options={{ title: '' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>

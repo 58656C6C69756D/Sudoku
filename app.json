@@ -3,7 +3,7 @@
     "name": "Sudoku",
     "slug": "sudoku",
     "scheme": "sudoku",
-    "version": "1.0.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,7 @@
     "android": {
       "package": "com.xellium.sudoku",
       "adaptiveIcon": {
-        "backgroundColor": "#0A6E53",
+        "backgroundColor": "#18181B",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -33,7 +33,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#0A6E53"
+          "backgroundColor": "#18181B"
         }
       ]
     ]

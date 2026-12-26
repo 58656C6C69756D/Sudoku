@@ -14,10 +14,10 @@ export function Button({ label, onPress, kind = 'primary', disabled = false }: P
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        primary && { backgroundColor: theme.accent },
+        primary && { backgroundColor: theme.ink },
         { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}>
-      <Text style={[styles.label, { color: primary ? theme.onAccent : theme.accent }]}>{label}</Text>
+      <Text style={[styles.label, { color: primary ? theme.background : theme.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
