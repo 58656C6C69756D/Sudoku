@@ -4,7 +4,7 @@ import type { DailyDifficulty, Medal } from '../game/daily';
 /**
  * The outline shows the level: a disc for hard, a hexagon for expert and a dark-faced burst for
  * master. The metal and the sign on it show the result: a gold star, a silver sparkle, a bronze
- * check, an iron ring, or gray and broken in two. So neither depends on seeing color.
+ * check, an iron ring, or a flat gray cross if it isn't solved. So neither depends on seeing color.
  *
  * It's drawn as SVG text because the home screen widget can't show the app's own components.
  */
@@ -26,12 +26,6 @@ const polygon = (points: Point[], fill: string, extra = '') =>
 
 /** Every outline has a point at the top and one at the bottom, so it splits evenly there. */
 const rightHalf = (points: Point[]) => points.slice(0, points.length / 2 + 1);
-const leftHalf = (points: Point[]) => [...points.slice(points.length / 2), points[0]];
-
-/** The crack in a broken medal, from top to bottom. */
-const CRACK: Point[] = [[28, 18], [35, 26], [26, 37], [35, 46]];
-const brokenRight = (points: Point[]) => [...rightHalf(points), ...[...CRACK].reverse()];
-const brokenLeft = (points: Point[]) => [...leftHalf(points), ...CRACK];
 
 const SHAPES: Record<DailyDifficulty, { rim: Point[]; face: Point[] }> = {
   hard: { rim: ring(60, [29]), face: ring(60, [21.5]) },
@@ -75,24 +69,24 @@ function whole(metal: Metal, difficulty: DailyDifficulty): string {
   ].join('');
 }
 
-function broken(difficulty: DailyDifficulty): string {
+/** Flat, without the shine of a medal that was earned. */
+function notSolved(difficulty: DailyDifficulty): string {
   const { rim, face } = SHAPES[difficulty];
   const master = difficulty === 'master';
-  const left = polygon(brokenLeft(rim), '#9A9AA4') + polygon(brokenLeft(face), master ? '#55555F' : '#B9B9C1');
-  const right = polygon(brokenRight(rim), '#7C7C86') + polygon(brokenRight(face), master ? '#484851' : '#A3A3AD');
-  return (
-    `<g transform="rotate(-6 32 32) translate(-2 0)">${left}</g>` +
-    `<g transform="rotate(6 32 32) translate(2 0)">${right}</g>`
-  );
+  return [
+    polygon(rim, '#A3A3AE'),
+    master ? polygon(face, '#3B3C48') : '',
+    `<path d="M23.5 23.5L40.5 40.5M40.5 23.5L23.5 40.5" fill="none" stroke="${master ? '#C4C4CE' : '#FFFFFF'}" stroke-width="6" stroke-linecap="round"/>`,
+  ].join('');
 }
 
-/** A medal in a box of 64 by 64, or 64 by 82 with a ribbon of the given color. A broken medal never has one. */
+/** A medal in a box of 64 by 64, or 64 by 82 with a ribbon of the given color. The one for a puzzle that isn't solved never has one. */
 export function medalSvg(medal: Medal, difficulty: DailyDifficulty, ribbon?: string): string {
   const hasRibbon = ribbon !== undefined && medal !== 'failed';
   const tails = hasRibbon
     ? `<polygon points="16,44 32,50 25,80 18.5,72 8,74" fill="${ribbon}"/>` +
       `<polygon points="48,44 32,50 39,80 45.5,72 56,74" fill="${mix(ribbon, '#000000', 0.25)}"/>`
     : '';
-  const picture = medal === 'failed' ? broken(difficulty) : whole(medal, difficulty);
+  const picture = medal === 'failed' ? notSolved(difficulty) : whole(medal, difficulty);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 ${hasRibbon ? 82 : 64}">${tails}${picture}</svg>`;
 }
