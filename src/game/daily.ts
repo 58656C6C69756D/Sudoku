@@ -25,8 +25,8 @@ export type DailyResults = Record<DateKey, DailyResult>;
 export const DAILY_DIFFICULTIES = ['hard', 'expert', 'master'] as const;
 export type DailyDifficulty = (typeof DAILY_DIFFICULTIES)[number];
 
-/** One more mistake than this ends a try at the daily puzzle. */
-export const MAX_ERRORS = 3;
+/** How many hearts each try starts with. Losing the last one ends it. */
+export const HEARTS = 3;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -67,11 +67,11 @@ export function dailyPuzzle(key: DateKey, difficulty: DailyDifficulty): Puzzle {
 /** How many hearts a hint takes. */
 export const HINT_COST = 2;
 
-/** The medal for a solved puzzle. More than three mistakes takes at least one retry. */
+/** The medal for a solved puzzle, from the hearts lost in all tries. */
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';
-  return errors <= MAX_ERRORS ? 'bronze' : 'iron';
+  return errors <= HEARTS ? 'bronze' : 'iron';
 }
 
 const countsForStreak = (result: DailyResult | undefined) =>

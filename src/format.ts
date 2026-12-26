@@ -27,12 +27,9 @@ export function formatTime(totalSeconds: number): string {
 
 type Tally = Pick<DailyResult, 'errors' | 'hints' | 'seconds' | 'tries'>;
 
-/** Wrong digits, without the hearts that hints took. */
-export const mistakesIn = ({ errors, hints = 0 }: Pick<Tally, 'errors' | 'hints'>) => errors - hints * HINT_COST;
-
 /** "1 mistake and 2 hints". Each hint counts for as many hearts as it took. */
 export function countMistakes({ errors, hints = 0 }: Pick<Tally, 'errors' | 'hints'>): string {
-  const mistakes = mistakesIn({ errors, hints });
+  const mistakes = errors - hints * HINT_COST;
   const counted = mistakes === 0 ? 'no mistakes' : mistakes === 1 ? '1 mistake' : `${mistakes} mistakes`;
   if (!hints) return counted;
   const taken = countHints(hints);

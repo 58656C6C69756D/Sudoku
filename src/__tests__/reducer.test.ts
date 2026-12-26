@@ -3,6 +3,7 @@ import { bit, newlyCompleted } from '../game/grid';
 import {
   Action,
   AppState,
+  canTakeHint,
   classicGames,
   GameId,
   initialState,
@@ -97,7 +98,6 @@ test.each([
   [0, 'gold'],
   [1, 'silver'],
   [2, 'bronze'],
-  [3, 'bronze'],
 ])('a daily puzzle solved with %i mistakes gets %s', (errors, medal) => {
   const won = solve(makeErrors(daily, day, errors), day);
   expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, tries: 1, onTime: true, difficulty: 'master' } });
@@ -112,22 +112,22 @@ test('a puzzle solved after its day gets a medal but is not on time', () => {
   expect(won.daily[day]).toMatchObject({ medal: 'gold', onTime: false });
 });
 
-test('a fourth mistake fails the daily puzzle', () => {
-  const failed = play(makeErrors(daily, day, 3), day, select(2), digit(1));
+test('losing the last heart fails the daily puzzle', () => {
+  const failed = play(makeErrors(daily, day, 2), day, select(2), digit(1));
   expect(failed.games[day].status).toBe('failed');
   expect(failed.daily[day]).toMatchObject({ medal: 'failed', onTime: false });
 });
 
 test('a retry starts with an empty board and adds to the mistakes and time', () => {
-  const failed = makeErrors(play(daily, day, { type: 'tick' }, select(3), digit(6)), day, 4);
+  const failed = makeErrors(play(daily, day, { type: 'tick' }, select(3), digit(6)), day, 3);
   const retried = run(failed, startDaily);
   expect(retried.daily).toEqual({});
-  expect(retried.games[day]).toMatchObject({ status: 'playing', values: puzzle, errors: 4, tryErrors: 0, seconds: 1 });
+  expect(retried.games[day]).toMatchObject({ status: 'playing', values: puzzle, errors: 3, tryErrors: 0, seconds: 1 });
 
-  const threeMore = makeErrors(retried, day, 3);
-  expect(threeMore.games[day].status).toBe('playing');
-  expect(solve(threeMore, day).daily[day]).toMatchObject({ medal: 'iron', errors: 7, seconds: 1, tries: 2 });
-  expect(makeErrors(retried, day, 4).daily[day]).toMatchObject({ medal: 'failed', errors: 8, tries: 2 });
+  const twoMore = makeErrors(retried, day, 2);
+  expect(twoMore.games[day].status).toBe('playing');
+  expect(solve(twoMore, day).daily[day]).toMatchObject({ medal: 'iron', errors: 5, seconds: 1, tries: 2 });
+  expect(makeErrors(retried, day, 3).daily[day]).toMatchObject({ medal: 'failed', errors: 6, tries: 2 });
 });
 
 test('a daily puzzle in progress or solved is not started over', () => {
@@ -211,6 +211,7 @@ test('a hint fills in the selected cell for two hearts, which undo does not give
   expect(hinted.games[day].values[2]).toBe(solution[2]);
   expect(play(hinted, day, { type: 'undo' }).games[day]).toMatchObject({ values: puzzle, errors: 2 });
   // One heart is left, which isn't enough for another.
+  expect(canTakeHint(hinted.games[day])).toBe(false);
   expect(play(hinted, day, { type: 'hint' }).games[day]).toBe(hinted.games[day]);
   expect(solve(hinted, day).daily[day]).toMatchObject({ medal: 'bronze', errors: 2, hints: 1 });
 });
@@ -228,8 +229,8 @@ test('a classic game with a hint is solved, but its time is no record', () => {
   expect(solve(hinted, id).stats.normal).toEqual({ solved: 1, bestSeconds: null });
 });
 
-test('a fourth mistake fails a classic game, and a retry starts it over with new hearts', () => {
-  const failed = makeErrors(play(classic, id, { type: 'tick' }), id, 4);
+test('losing the last heart fails a classic game, and a retry starts it over with new hearts', () => {
+  const failed = makeErrors(play(classic, id, { type: 'tick' }), id, 3);
   expect(failed.games[id].status).toBe('failed');
   expect(failed.stats).toEqual(classic.stats);
   expect(classicGames(failed)).toEqual([]);
@@ -245,9 +246,9 @@ test('a classic game from before hearts, with too many mistakes for them, gets n
 });
 
 test('a retry keeps the hints of earlier tries', () => {
-  const failed = makeErrors(play(daily, day, select(2), { type: 'hint' }), day, 2);
-  expect(failed.daily[day]).toMatchObject({ medal: 'failed', errors: 4, hints: 1 });
-  expect(run(failed, startDaily).games[day]).toMatchObject({ errors: 4, tryErrors: 0, hints: 1 });
+  const failed = makeErrors(play(daily, day, select(2), { type: 'hint' }), day, 1);
+  expect(failed.daily[day]).toMatchObject({ medal: 'failed', errors: 3, hints: 1 });
+  expect(run(failed, startDaily).games[day]).toMatchObject({ errors: 3, tryErrors: 0, hints: 1 });
 });
 
 test('a custom game keeps its rating, which is offered again, and sets no best time', () => {
@@ -256,17 +257,17 @@ test('a custom game keeps its rating, which is offered again, and sets no best t
   expect(custom.games[id].rating).toBe(5.4);
   expect(custom.settings.customRating).toBe(5.4);
   expect(solve(play(custom, id, { type: 'tick' }), id).stats.custom).toEqual({ solved: 1, bestSeconds: null });
-  const failed = makeErrors(custom, id, 4);
+  const failed = makeErrors(custom, id, 3);
   expect(run(failed, { type: 'retryClassic', id }).games[id].rating).toBe(5.4);
 });
 
 test('a daily puzzle keeps its rating when it is tried again', () => {
   const puzzle = { ...puzzles, rating: 3.8 };
-  const failed = makeErrors(run(initialState, { ...startDaily, puzzle } as Action), day, 4);
+  const failed = makeErrors(run(initialState, { ...startDaily, puzzle } as Action), day, 3);
   expect(run(failed, { ...startDaily, puzzle: failed.games[day] } as Action).games[day].rating).toBe(3.8);
 });
 
-test('every solved puzzle with a rating goes into the history, with its day, time and mistakes', () => {
+test('every solved puzzle with a rating goes into the history, with its day, time and hearts', () => {
   const rated = { ...puzzles, rating: 3.8 };
   const started = run(initialState, { ...startDaily, puzzle: rated } as Action, {
     ...startClassic(id),
@@ -275,8 +276,8 @@ test('every solved puzzle with a rating goes into the history, with its day, tim
   const first = solve(makeErrors(play(started, day, { type: 'tick' }), day, 1), day);
   const both = solve(play(first, id, { type: 'hint' }), id);
   expect(both.history).toEqual([
-    { rating: 3.8, day, seconds: 1, errors: 1, hints: undefined, daily: true },
-    { rating: 1.7, day, seconds: 0, errors: 2, hints: 1, daily: false },
+    { rating: 3.8, day, seconds: 1, hearts: 2, hints: undefined, tries: 1, daily: true },
+    { rating: 1.7, day, seconds: 0, hearts: 1, hints: 1, tries: 1, daily: false },
   ]);
   expect(readV3(JSON.parse(JSON.stringify(both))).history).toHaveLength(2);
   expect(run(both, { type: 'resetStats' }).history).toEqual([]);
@@ -284,24 +285,24 @@ test('every solved puzzle with a rating goes into the history, with its day, tim
 
 test('failed puzzles and ones without a rating stay out of the history', () => {
   const rated = run(initialState, { ...startClassic(id), puzzle: { ...puzzles, rating: 1.7 } } as Action);
-  expect(makeErrors(rated, id, 4).history).toEqual([]);
+  expect(makeErrors(rated, id, 3).history).toEqual([]);
   expect(solve(classic, id).history).toEqual([]);
   const { history, ...old } = initialState;
   expect(readV3(old as AppState).history).toEqual([]);
 });
 
 test('sums up the history, where a time with hints is no best time', () => {
-  const solve = { day, daily: false };
+  const solve = { day, daily: false, tries: 1 };
   const summary = summarize([
-    { ...solve, rating: 2, seconds: 100, errors: 1 },
-    { ...solve, rating: 2.5, seconds: 50, errors: 4, hints: 1 },
+    { ...solve, rating: 2, seconds: 100, hearts: 2 },
+    { ...solve, rating: 2.5, seconds: 50, hearts: 1, hints: 1 },
   ]);
-  expect(summary).toEqual({ averageSeconds: 75, bestSeconds: 100, averageMistakes: 1.5 });
+  expect(summary).toEqual({ averageSeconds: 75, bestSeconds: 100, averageHearts: 1.5 });
   expect(summarize([])).toBeNull();
 });
 
 test('the scale of ratings reaches the hardest solved puzzle', () => {
-  const solve = { day, daily: false, seconds: 1, errors: 0 };
+  const solve = { day, daily: false, seconds: 1, hearts: 3, tries: 1 };
   expect(ratingScale([])).toEqual({ from: 1.5, to: 4.2 });
   expect(ratingScale([{ ...solve, rating: 5.4 }, { ...solve, rating: 2 }])).toEqual({ from: 1.5, to: 5.4 });
 });
@@ -311,4 +312,23 @@ test('the ends of the rating range stop at each other', () => {
   expect(rangeAfterDrag(range, 'from', 2.5)).toEqual({ from: 2.5, to: 3 });
   expect(rangeAfterDrag(range, 'from', 3.4)).toEqual({ from: 3, to: 3 });
   expect(rangeAfterDrag(range, 'to', 1.6)).toEqual({ from: 2, to: 2 });
+});
+
+test('a puzzle solved in a later try keeps the hearts of that try', () => {
+  const rated = run(initialState, { ...startClassic(id), puzzle: { ...puzzles, rating: 1.7 } } as Action);
+  const retried = run(makeErrors(rated, id, 3), { type: 'retryClassic', id });
+  expect(solve(makeErrors(retried, id, 1), id).history).toMatchObject([{ hearts: 2, tries: 2 }]);
+});
+
+test('a game from before 0.6.0 that went on without hearts has one left', () => {
+  const old = { ...daily, games: { [day]: { ...daily.games[day], errors: 3, tryErrors: 3 } } };
+  const { games } = readV3(old);
+  expect(games[day]).toMatchObject({ errors: 3, tryErrors: 2 });
+  expect(play({ ...old, games }, day, select(2), digit(4)).games[day].status).toBe('playing');
+});
+
+test('a classic game can be removed, and a daily puzzle can not', () => {
+  const both = run(daily, startClassic(id));
+  expect(run(both, { type: 'removeClassic', id }).games).toEqual(daily.games);
+  expect(run(both, { type: 'removeClassic', id: day })).toBe(both);
 });

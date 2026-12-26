@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { DailyResult, DateKey, MAX_ERRORS } from '../game/daily';
+import { DailyResult, DateKey, HEARTS } from '../game/daily';
 import type { Difficulty } from '../game/puzzles';
 import { AppState, DifficultyStats, Game, initialState, Settings, Stats } from './reducer';
 
@@ -24,12 +24,15 @@ type V2State = {
   settings: Pick<Settings, 'vibration'>;
 };
 
-/** Classic games had no hearts before 0.4.0. One with more mistakes than hearts gets a fresh set. */
+/**
+ * Classic games had no hearts before 0.4.0. One with more mistakes than hearts gets a fresh set.
+ * Before 0.6.0 a game went on without any hearts until the next mistake, so now it has one left.
+ */
 const withHearts = (games: AppState['games']): AppState['games'] =>
   Object.fromEntries(
     Object.entries(games).map(([id, game]) => {
-      const overdrawn = game.status === 'playing' && game.tryErrors > MAX_ERRORS;
-      return [id, overdrawn ? { ...game, tryErrors: 0 } : game];
+      if (game.status !== 'playing' || game.tryErrors < HEARTS) return [id, game];
+      return [id, { ...game, tryErrors: game.tryErrors > HEARTS ? 0 : HEARTS - 1 }];
     }),
   );
 

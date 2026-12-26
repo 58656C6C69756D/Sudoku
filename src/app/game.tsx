@@ -29,6 +29,8 @@ const MAX_BOARD = 620;
 /** The line above the board, and where the hearts start on it. */
 const STATUS_HEIGHT = 44;
 const HEARTS_LEFT = 2;
+/** How long the last heart takes to turn to dust, in milliseconds. */
+const LAST_HEART = 1500;
 /** Room for the header, the line above the board and the controls below it. */
 const REST_OF_SCREEN = 290;
 
@@ -82,8 +84,8 @@ export default function GameScreen() {
     return () => subscription.remove();
   }, []);
 
-  // The dialog waits until the wave has crossed the solved board.
-  const dialogDelay = game?.status === 'solved' && !still ? SOLVED_WAVE : 0;
+  // The dialog waits until the wave has crossed the solved board, or the last heart is gone.
+  const dialogDelay = still ? 0 : game?.status === 'solved' ? SOLVED_WAVE : LAST_HEART;
   const [dialogOpen, setDialogOpen] = useState(false);
   useEffect(() => {
     if (!ended) return;
@@ -188,8 +190,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   const failed = game.status === 'failed';
   if (failed) {
     title = 'Not solved';
-    message = 'You made a mistake with no hearts left. You can try the same puzzle again with new hearts.';
-    if (result) message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
+    message = 'You lost your last heart. You can try the same puzzle again with new hearts.';
+    if (result) message = 'You lost your last heart. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
     message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
   } else if (game.difficulty === 'custom') {

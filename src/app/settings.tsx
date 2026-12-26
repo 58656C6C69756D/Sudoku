@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 
 
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
-import { HINT_COST } from '../game/daily';
+import { HEARTS, HINT_COST } from '../game/daily';
 import { vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Settings, ThemeSetting, Vibration } from '../state/reducer';
@@ -97,7 +97,7 @@ export default function SettingsScreen() {
           <View style={styles.text}>
             <Text style={[styles.title, { color: theme.ink }]}>Hints</Text>
             <Text style={[styles.detail, { color: theme.muted }]}>
-              {`Fill in a cell for you. Each one takes ${HINT_COST} hearts, and a game with hints can't set a best time.`}
+              {`Fill in a cell for you. It takes ${HINT_COST} hearts, so you need all ${HEARTS} for one, and a game with hints can't set a best time.`}
             </Text>
           </View>
           <Switch

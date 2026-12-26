@@ -1,5 +1,4 @@
 import type { DateKey } from '../game/daily';
-import { mistakesIn } from '../format';
 import { RATINGS } from '../game/puzzles';
 import { LEVEL_RATINGS } from '../game/ratings';
 
@@ -7,10 +6,12 @@ export type Solve = {
   rating: number;
   /** The day it was solved, which for a daily puzzle can be later than the puzzle's own day. */
   day: DateKey;
-  /** Time and lost hearts from all tries, as in a game. */
+  /** Time and hints from all tries. */
   seconds: number;
-  errors: number;
   hints?: number;
+  tries: number;
+  /** Hearts left at the end of the try that solved it, so at least one. */
+  hearts: number;
   daily: boolean;
 };
 
@@ -38,6 +39,6 @@ export function summarize(solves: Solve[]) {
   return {
     averageSeconds: Math.round(average(solves.map(({ seconds }) => seconds))),
     bestSeconds: times.length ? Math.min(...times) : null,
-    averageMistakes: average(solves.map(mistakesIn)),
+    averageHearts: average(solves.map(({ hearts }) => hearts)),
   };
 }

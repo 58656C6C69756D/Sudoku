@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeartNumber } from '../components/HeartNumber';
 import { RatingRangePicker } from '../components/RatingRangePicker';
 import { mix } from '../color';
-import { countMistakes, formatRating, formatRecentDay, formatTime } from '../format';
+import { countHints, formatRating, formatRecentDay, formatTime } from '../format';
 import type { DateKey } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
 import { isInRange, RatingRange, ratingScale, Solve, summarize } from '../state/history';
 import { useTheme } from '../theme';
 
-/** Times and mistakes of the solved puzzles in a range of ratings. */
+/** Times and hearts of the solved puzzles in a range of ratings. */
 export default function StatisticsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -28,7 +29,7 @@ export default function StatisticsScreen() {
       <View style={styles.empty}>
         <Text style={[styles.title, styles.centered, { color: theme.ink }]}>No solved puzzles yet</Text>
         <Text style={[styles.emptyText, { color: theme.muted }]}>
-          Every puzzle you solve from now on is listed here with its rating, date, time and mistakes.
+          Every puzzle you solve from now on is listed here with its rating, date, time and hearts.
         </Text>
       </View>
     );
@@ -61,7 +62,7 @@ export default function StatisticsScreen() {
           <View style={styles.figures}>
             <Figure value={summary && formatTime(summary.averageSeconds)} label="Average time" />
             <Figure value={summary?.bestSeconds != null ? formatTime(summary.bestSeconds) : null} label="Best time" />
-            <Figure value={summary && summary.averageMistakes.toFixed(1)} label="Avg. mistakes" />
+            <Figure value={summary && summary.averageHearts.toFixed(1)} label="Avg. hearts" />
           </View>
         </>
       }
@@ -94,7 +95,8 @@ function Figure({ value, label }: { value: string | null; label: string }) {
 
 function SolveRow({ solve, today, first, last }: { solve: Solve; today: DateKey; first: boolean; last: boolean }) {
   const theme = useTheme();
-  const mistakes = countMistakes(solve);
+  const { rating, day, seconds, hearts, hints, tries, daily } = solve;
+  const details = [daily && 'Daily', hints && countHints(hints), tries > 1 && `${tries} tries`].filter(Boolean).join(', ');
   return (
     <View
       accessible
@@ -102,16 +104,17 @@ function SolveRow({ solve, today, first, last }: { solve: Solve; today: DateKey;
       <View style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line }]}>
         <View style={[styles.badge, { backgroundColor: mix(theme.accent, theme.surface, 0.9) }]}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.rating, { color: theme.accent }]}>
-            {formatRating(solve.rating)}
+            {formatRating(rating)}
           </Text>
         </View>
         <View style={styles.rowText}>
-          <Text style={[styles.day, { color: theme.ink }]}>{formatRecentDay(solve.day, today)}</Text>
-          <Text style={[styles.detail, { color: theme.muted }]}>
-            {solve.daily ? `Daily, ${mistakes}` : mistakes[0].toUpperCase() + mistakes.slice(1)}
-          </Text>
+          <Text style={[styles.day, { color: theme.ink }]}>{formatRecentDay(day, today)}</Text>
+          {details ? <Text style={[styles.detail, { color: theme.muted }]}>{details}</Text> : null}
         </View>
-        <Text style={[styles.time, { color: theme.ink }]}>{formatTime(solve.seconds)}</Text>
+        <View accessible accessibilityLabel={hearts === 1 ? '1 heart left' : `${hearts} hearts left`}>
+          <HeartNumber hearts={hearts} />
+        </View>
+        <Text style={[styles.time, { color: theme.ink }]}>{formatTime(seconds)}</Text>
       </View>
     </View>
   );
@@ -126,18 +129,20 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700' },
   centered: { textAlign: 'center' },
   detail: { fontSize: 14, lineHeight: 19 },
-  figures: { flexDirection: 'row', gap: 12, marginVertical: 18, paddingHorizontal: 4 },
-  figure: { flex: 1 },
+  // As wide as their text, so that the gaps between them are the same.
+  figures: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginVertical: 18, paddingHorizontal: 20 },
+  figure: { flexShrink: 1 },
   value: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6 },
   rowCard: { paddingHorizontal: 20 },
   first: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, paddingTop: 4 },
   last: { borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS, paddingBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 },
   badge: { minWidth: 44, height: 32, borderRadius: 10, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   rating: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowText: { flex: 1 },
   day: { fontSize: 16 },
-  time: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // Wide enough for 59:59, so that the hearts line up.
+  time: { minWidth: 46, textAlign: 'right', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   empty: { flex: 1, justifyContent: 'center', gap: 6, padding: 40 },
   emptyText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
 });
