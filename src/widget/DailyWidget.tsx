@@ -3,11 +3,12 @@ import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { flameSvg } from '../components/flameSvg';
 import { medalSvg } from '../components/medalSvg';
 import { fromDateKey } from '../game/daily';
+import { THEMES } from '../theme';
 import type { WidgetData } from './data';
 
 const COLORS = {
-  light: { background: '#FFFFFF', ink: '#18181B', muted: '#62626B', empty: '#DCDCE0', today: '#2456E6' },
-  dark: { background: '#1C1C20', ink: '#F4F4F5', muted: '#A3A3AD', empty: '#3A3A42', today: '#93B4FF' },
+  light: { background: '#FFFFFF', ink: '#18181B', muted: '#62626B', empty: '#DCDCE0' },
+  dark: { background: '#1C1C20', ink: '#F4F4F5', muted: '#A3A3AD', empty: '#3A3A42' },
 } as const;
 
 type Props = { data: WidgetData; theme: 'light' | 'dark'; width: number; height: number };
@@ -24,6 +25,7 @@ const emptySvg = (color: string, isToday: boolean) =>
 export function DailyWidget({ data, theme, width, height }: Props) {
   const { streak, lit, status, week } = data;
   const colors = COLORS[theme];
+  const accent = THEMES[theme][data.color].accent;
   const wide = width >= 230;
   const mark = wide ? Math.min(34, (width - 32) / 7 - 6) : 0;
   const showNumbers = height >= 130;
@@ -64,7 +66,7 @@ export function DailyWidget({ data, theme, width, height }: Props) {
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'space-between' }}>
           {week.map(({ day, medal, difficulty }, i) => {
             const isToday = i === week.length - 1;
-            const color = isToday ? colors.today : colors.empty;
+            const color = isToday ? accent : colors.empty;
             return (
               <FlexWidget key={day} style={{ flexDirection: 'column', alignItems: 'center' }}>
                 <SvgWidget
@@ -74,7 +76,7 @@ export function DailyWidget({ data, theme, width, height }: Props) {
                 {showNumbers ? (
                   <TextWidget
                     text={`${fromDateKey(day).getDate()}`}
-                    style={{ fontSize: 12, color: isToday ? colors.today : colors.muted }}
+                    style={{ fontSize: 12, color: isToday ? accent : colors.muted }}
                   />
                 ) : null}
               </FlexWidget>

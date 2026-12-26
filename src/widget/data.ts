@@ -1,5 +1,6 @@
 import { addDays, currentStreak, DailyDifficulty, DateKey, Medal } from '../game/daily';
 import { AppState, isInProgress, resultsToShow, ThemeSetting } from '../state/reducer';
+import type { ColorName } from '../theme';
 
 /** All that the home screen widget shows. */
 export type WidgetData = {
@@ -9,6 +10,7 @@ export type WidgetData = {
   status: string;
   week: { day: DateKey; medal: Medal | null; difficulty: DailyDifficulty | null }[];
   theme: ThemeSetting;
+  color: ColorName;
 };
 
 export function widgetData(state: AppState, today: DateKey): WidgetData {
@@ -24,5 +26,5 @@ export function widgetData(state: AppState, today: DateKey): WidgetData {
     const day = addDays(today, days);
     return { day, medal: results[day]?.medal ?? null, difficulty: results[day]?.difficulty ?? null };
   });
-  return { streak: currentStreak(state.daily, today), lit, status, week, theme: state.settings.theme };
+  return { streak: currentStreak(state.daily, today), lit, status, week, theme: state.settings.theme, color: state.settings.color };
 }

@@ -14,7 +14,7 @@ export function Button({ label, onPress, kind = 'primary', disabled = false }: P
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        primary && { backgroundColor: theme.ink },
+        primary && { backgroundColor: theme.accent },
         { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}>
       <Text style={[styles.label, { color: primary ? theme.background : theme.ink }]}>{label}</Text>

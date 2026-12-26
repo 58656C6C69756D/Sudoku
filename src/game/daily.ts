@@ -9,7 +9,10 @@ export const MEDALS: Medal[] = ['gold', 'silver', 'bronze', 'iron', 'failed'];
 /** Mistakes and time add up over all of the day's tries. */
 export type DailyResult = {
   medal: Medal;
+  /** Hearts lost: one for each mistake and two for each hint. */
   errors: number;
+  /** Missing if there were none. */
+  hints?: number;
   seconds: number;
   tries: number;
   /** Solved on the day itself. Only these days count for the streak. */
@@ -59,6 +62,9 @@ export const generateDailyPuzzle = (key: DateKey, difficulty: DailyDifficulty): 
   generatePuzzle(difficulty, seededRandom(`daily ${key} ${difficulty}`));
 
 /** The medal for a solved puzzle. More than three mistakes takes at least one retry. */
+/** How many hearts a hint takes. */
+export const HINT_COST = 2;
+
 export function medalForErrors(errors: number): Medal {
   if (errors === 0) return 'gold';
   if (errors === 1) return 'silver';

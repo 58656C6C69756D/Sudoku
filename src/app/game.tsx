@@ -8,12 +8,13 @@ import { Board } from '../components/Board';
 import { Button } from '../components/Button';
 import { Controls } from '../components/Controls';
 import { Dialog } from '../components/Dialog';
+import { Hearts } from '../components/Hearts';
 import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
-import { describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
-import { currentStreak, DailyDifficulty, MAX_ERRORS } from '../game/daily';
+import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
+import { currentStreak, DailyDifficulty } from '../game/daily';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Game, GameId, Move } from '../state/reducer';
@@ -101,10 +102,7 @@ export default function GameScreen() {
 
       <View style={{ width: boardSize }}>
         <View style={styles.status}>
-          <Text style={[styles.mistakes, { color: theme.muted }]}>
-            {isDaily ? `Mistakes ${Math.min(game.tryErrors, MAX_ERRORS)} of ${MAX_ERRORS}` : ''}
-            {game.tries > 1 ? `\n${game.errors} in total` : ''}
-          </Text>
+          <View style={styles.hearts}>{isDaily ? <Hearts game={game} /> : null}</View>
           <Text
             accessibilityLabel={`Time ${formatTime(game.seconds)}`}
             style={[styles.time, { color: theme.ink }]}>
@@ -128,7 +126,7 @@ export default function GameScreen() {
       </View>
 
       <View style={styles.controls}>
-        <Controls game={game} width={boardSize} disabled={paused || ended} onMove={play} />
+        <Controls game={game} width={boardSize} hints={settings.hints} disabled={paused || ended} onMove={play} />
         {full && !ended ? (
           <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: theme.error }]}>
             The board is full, but something isn&apos;t right yet.
@@ -152,9 +150,11 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
   let message: string;
   if (result?.medal === 'failed') {
     title = 'Not solved';
-    message = `That was your fourth mistake. You can try again, but your ${game.errors} mistakes still count.`;
+    message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
-    message = `${describeSolve(game.seconds, game.errors, game.tries)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+    message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+  } else if (game.hints) {
+    message = `${time} with ${countHints(game.hints)}. Only games without hints set a best time.`;
   } else {
     const best = state.stats[game.difficulty].bestSeconds ?? game.seconds;
     message =
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 24, paddingHorizontal: MARGIN },
   sideBySide: { flexDirection: 'row', justifyContent: 'center', gap: MARGIN * 2 },
   status: { flexDirection: 'row', alignItems: 'center' },
-  mistakes: { flex: 1, fontSize: 14, lineHeight: 18, paddingLeft: 4 },
+  hearts: { flex: 1, paddingLeft: 2 },
   time: { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   pause: { flex: 1, alignItems: 'flex-end', marginRight: -10 },
   controls: { gap: 12 },

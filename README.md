@@ -8,18 +8,19 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - An Android home screen widget with your streak, today's puzzle and the last seven days.
 - Notes, undo, mistakes marked as you make them, a timer you can pause, and best times.
 - Up to three games saved to continue, plus the daily puzzles.
-- A light or dark theme, which follows the phone unless you choose one.
+- A light or dark theme, which follows the phone unless you choose one, in six colors.
+- Hints, if you turn them on in the settings.
 
 ## The daily puzzle
 
-Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. A fourth mistake ends the try, but you can start the same puzzle again. Mistakes and time from every try count.
+Choose hard, expert or master each day. Everyone who picks the same level that day gets the same puzzle. You have three hearts. A mistake takes one and a hint takes two. A mistake without any hearts left ends the try, but you can start the same puzzle again with three new ones. Lost hearts and time from every try count.
 
 | Medal | Result |
 | --- | --- |
-| Gold star | Solved with no mistakes |
-| Silver sparkle | Solved with 1 mistake |
-| Bronze check | Solved with 2 or 3 mistakes |
-| Iron ring | Solved with 4 or more mistakes, which takes at least one retry |
+| Gold star | Solved with no hearts lost |
+| Silver sparkle | Solved with 1 heart lost |
+| Bronze check | Solved with 2 or 3 hearts lost |
+| Iron ring | Solved with 4 or more hearts lost, which takes at least one retry |
 | Broken in two | Failed, or started on an earlier day and not solved yet |
 
 The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.

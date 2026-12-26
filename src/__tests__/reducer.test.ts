@@ -48,7 +48,7 @@ const makeErrors = (state: AppState, game: GameId, count: number) =>
 
 const solve = (state: AppState, game: GameId, skip = -1) =>
   solution.reduce(
-    (s, value, cell) => (puzzle[cell] || cell === skip ? s : play(s, game, select(cell), digit(value))),
+    (s, value, cell) => (cell === skip || s.games[game].values[cell] === value ? s : play(s, game, select(cell), digit(value))),
     state,
   );
 
@@ -165,12 +165,12 @@ test('a save from version 0.1.0 is kept', () => {
   expect(classicGames(state)).toEqual([
     ['saved', { ...old, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' }],
   ]);
-  expect(state.settings).toEqual({ vibration: 0, theme: 'system' });
+  expect(state.settings).toEqual({ ...initialState.settings, vibration: 0 });
 });
 
 test('a save from version 0.2.0 is kept, with its streak', () => {
   const result = { errors: 0, seconds: 60, tries: 1, difficulty: 'hard' } as const;
-  const { theme, ...settings } = initialState.settings;
+  const settings = { vibration: 2 } as const;
   const state = upgradeV2({
     games: { classic: classic.games[id], daily: daily.games[day] },
     daily: { '2026-12-24': { ...result, medal: 'failed' }, '2026-12-25': { ...result, medal: 'gold' } },
@@ -191,4 +191,33 @@ test('a move completes the rows, columns and boxes it fills correctly', () => {
   expect(cells).toContain(8);
   expect(newlyCompleted(before, [(solution[0] % 9) + 1, ...solution.slice(1)], solution)).toEqual([]);
   expect(newlyCompleted(solution, solution, solution)).toEqual([]);
+});
+
+test('a hint fills in the selected cell for two hearts, which undo does not give back', () => {
+  const hinted = play(daily, day, select(2), { type: 'hint' });
+  expect(hinted.games[day]).toMatchObject({ errors: 2, tryErrors: 2, hints: 1, selected: 2 });
+  expect(hinted.games[day].values[2]).toBe(solution[2]);
+  expect(play(hinted, day, { type: 'undo' }).games[day]).toMatchObject({ values: puzzle, errors: 2 });
+  // One heart is left, which isn't enough for another.
+  expect(play(hinted, day, { type: 'hint' }).games[day]).toBe(hinted.games[day]);
+  expect(solve(hinted, day).daily[day]).toMatchObject({ medal: 'bronze', errors: 2, hints: 1 });
+});
+
+test('without a cell to fill in selected, a hint chooses one', () => {
+  const given = puzzle.findIndex(Boolean);
+  const { values, selected } = play(classic, id, select(given), { type: 'hint' }).games[id];
+  expect(puzzle[selected!]).toBe(0);
+  expect(values[selected!]).toBe(solution[selected!]);
+});
+
+test('hints are free in a classic game, but its time is no record', () => {
+  const hinted = play(classic, id, { type: 'hint' }, { type: 'hint' });
+  expect(hinted.games[id]).toMatchObject({ errors: 0, hints: 2 });
+  expect(solve(hinted, id).stats.easy).toEqual({ solved: 1, bestSeconds: null });
+});
+
+test('a retry keeps the hints of earlier tries', () => {
+  const failed = makeErrors(play(daily, day, select(2), { type: 'hint' }), day, 2);
+  expect(failed.daily[day]).toMatchObject({ medal: 'failed', errors: 4, hints: 1 });
+  expect(run(failed, startDaily).games[day]).toMatchObject({ errors: 4, tryErrors: 0, hints: 1 });
 });

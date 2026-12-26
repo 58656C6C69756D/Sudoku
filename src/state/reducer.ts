@@ -1,6 +1,7 @@
-import { DailyDifficulty, DailyResults, DateKey, MAX_ERRORS, medalForErrors } from '../game/daily';
+import { DailyDifficulty, DailyResults, DateKey, HINT_COST, MAX_ERRORS, medalForErrors } from '../game/daily';
 import { DIFFICULTIES, Difficulty, Puzzle } from '../game/generator';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
+import type { ColorName } from '../theme';
 
 /** A daily puzzle's id is its date. Other games get one that isn't a date. */
 export type GameId = string;
@@ -22,8 +23,10 @@ export type Game = Puzzle & {
   /** For each move, what the changed cells held before it. */
   history: CellChange[][];
   seconds: number;
-  /** Wrong digits entered so far. Undoing or erasing one doesn't take it back. */
+  /** Hearts lost so far: one for each wrong digit and two for each hint. Undo doesn't give them back. */
   errors: number;
+  /** Hints taken in all tries. Missing if there were none. */
+  hints?: number;
   /** How many of those were made in the current try, and which try it is. Only the daily puzzle has retries. */
   tryErrors: number;
   tries: number;
@@ -39,6 +42,9 @@ export type ThemeSetting = 'light' | 'system' | 'dark';
 export type Settings = {
   vibration: Vibration;
   theme: ThemeSetting;
+  color: ColorName;
+  /** Whether games have a button for hints. */
+  hints: boolean;
 };
 
 export type AppState = {
@@ -55,6 +61,7 @@ export type Move =
   | { type: 'erase' }
   | { type: 'undo' }
   | { type: 'toggleNotes' }
+  | { type: 'hint' }
   | { type: 'tick' };
 
 export type Action =
@@ -72,7 +79,7 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
-  settings: { vibration: 2, theme: 'system' },
+  settings: { vibration: 2, theme: 'system', color: 'blue', hints: false },
 };
 
 export const isInProgress = (game: Game | undefined): game is Game => game?.status === 'playing';
@@ -86,10 +93,10 @@ export const classicGames = ({ games }: AppState): [GameId, Game][] =>
 /** The results with past puzzles that were started but not solved, which count as not solved until they are. */
 export function resultsToShow({ games, daily }: AppState, today: DateKey): DailyResults {
   const shown = { ...daily };
-  for (const { date, difficulty, errors, seconds, tries, status } of Object.values(games)) {
+  for (const { date, difficulty, errors, hints, seconds, tries, status } of Object.values(games)) {
     if (date === null || date >= today || status !== 'playing') continue;
     // Only startDaily sets a date, and it takes only the daily levels.
-    shown[date] = { medal: 'failed', errors, seconds, tries, onTime: false, difficulty: difficulty as DailyDifficulty };
+    shown[date] = { medal: 'failed', errors, hints, seconds, tries, onTime: false, difficulty: difficulty as DailyDifficulty };
   }
   return shown;
 }
@@ -165,6 +172,31 @@ function undo(game: Game): Game {
   return { ...game, values, notes, history: game.history.slice(0, -1), selected: last[0].cell };
 }
 
+/** In a daily puzzle, a hint needs enough hearts to pay for it. Other games have no hearts, so there it's free. */
+export const canTakeHint = (game: Game) => game.date === null || MAX_ERRORS - game.tryErrors >= HINT_COST;
+
+/** The selected cell if it still needs its digit, or else the cell with the fewest digits to choose from. */
+function cellForHint({ selected, values, solution }: Game): number | null {
+  const unsolved = (cell: number) => values[cell] !== solution[cell];
+  if (selected !== null && unsolved(selected)) return selected;
+  const choices = (cell: number) => 9 - new Set(PEERS[cell].map((peer) => values[peer]).filter(Boolean)).size;
+  const cells = values.map((_, cell) => cell).filter(unsolved);
+  return cells.length ? cells.reduce((best, cell) => (choices(cell) < choices(best) ? cell : best)) : null;
+}
+
+function takeHint(game: Game): Game {
+  const cell = cellForHint(game);
+  if (cell === null || !canTakeHint(game)) return game;
+  const cost = game.date === null ? 0 : HINT_COST;
+  return {
+    ...writeDigit(game, cell, game.solution[cell]),
+    selected: cell,
+    errors: game.errors + cost,
+    tryErrors: game.tryErrors + cost,
+    hints: (game.hints ?? 0) + 1,
+  };
+}
+
 function applyMove(game: Game, move: Move): Game {
   switch (move.type) {
     case 'select':
@@ -177,6 +209,8 @@ function applyMove(game: Game, move: Move): Game {
       return undo(game);
     case 'toggleNotes':
       return { ...game, notesMode: !game.notesMode };
+    case 'hint':
+      return takeHint(game);
     case 'tick':
       return { ...game, seconds: game.seconds + 1 };
   }
@@ -189,16 +223,17 @@ function statusOf(game: Game): Game['status'] {
 
 /** Ends a game and records it: a medal for a daily puzzle, or statistics for a classic game. */
 function finish(state: AppState, id: GameId, finished: Game, today: DateKey): AppState {
-  const { date, difficulty, errors, seconds, tries, status } = finished;
+  const { date, difficulty, errors, hints, seconds, tries, status } = finished;
   const games = { ...state.games, [id]: { ...finished, selected: null } };
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
     const onTime = status === 'solved' && date === today;
-    const result = { medal, errors, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
+    const result = { medal, errors, hints, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
     return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
   const { solved, bestSeconds } = state.stats[difficulty];
-  const best = Math.min(seconds, bestSeconds ?? Infinity);
+  // A time with hints is no record.
+  const best = hints ? bestSeconds : Math.min(seconds, bestSeconds ?? Infinity);
   return { ...state, games, stats: { ...state.stats, [difficulty]: { solved: solved + 1, bestSeconds: best } } };
 }
 
@@ -215,13 +250,14 @@ function play(state: AppState, id: GameId, move: Move, today: DateKey): AppState
 const withoutFinished = (games: AppState['games']) =>
   Object.fromEntries(Object.entries(games).filter(([, game]) => isInProgress(game)));
 
-/** Starts a day's puzzle, or starts it over after it failed. Mistakes and time from failed tries still count. */
+/** Starts a day's puzzle, or starts it over after it failed. Mistakes, hints and time from failed tries still count. */
 function startDaily(state: AppState, date: DateKey, difficulty: DailyDifficulty, puzzle: Puzzle): AppState {
   const { [date]: previous, ...daily } = state.daily;
   if (isInProgress(state.games[date]) || (previous && previous.medal !== 'failed')) return state;
   const game = createGame(difficulty, puzzle, date);
   if (previous) {
     game.errors = previous.errors;
+    game.hints = previous.hints;
     game.seconds = previous.seconds;
     game.tries = previous.tries + 1;
   }

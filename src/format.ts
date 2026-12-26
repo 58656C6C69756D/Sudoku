@@ -1,3 +1,4 @@
+import { DailyResult, HINT_COST } from './game/daily';
 import type { Difficulty } from './game/generator';
 
 export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
@@ -17,12 +18,22 @@ export function formatTime(totalSeconds: number): string {
   return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 }
 
-export const countMistakes = (errors: number) =>
-  errors === 0 ? 'no mistakes' : errors === 1 ? '1 mistake' : `${errors} mistakes`;
+type Tally = Pick<DailyResult, 'errors' | 'hints' | 'seconds' | 'tries'>;
+
+/** "1 mistake and 2 hints". Each hint counts for as many hearts as it took. */
+export function countMistakes({ errors, hints = 0 }: Pick<Tally, 'errors' | 'hints'>): string {
+  const mistakes = errors - hints * HINT_COST;
+  const counted = mistakes === 0 ? 'no mistakes' : mistakes === 1 ? '1 mistake' : `${mistakes} mistakes`;
+  if (!hints) return counted;
+  const taken = countHints(hints);
+  return mistakes ? `${counted} and ${taken}` : taken;
+}
+
+export const countHints = (hints: number) => (hints === 1 ? '1 hint' : `${hints} hints`);
 
 /** "Solved in 6:10 with 1 mistake", and how many tries it took if it was more than one. */
-export const describeSolve = (seconds: number, errors: number, tries: number) =>
-  `Solved in ${formatTime(seconds)} with ${countMistakes(errors)}${tries > 1 ? `, in ${tries} tries` : ''}`;
+export const describeSolve = ({ seconds, tries, ...tally }: Tally) =>
+  `Solved in ${formatTime(seconds)} with ${countMistakes(tally)}${tries > 1 ? `, in ${tries} tries` : ''}`;
 
 export const countDays = (days: number) => (days === 1 ? '1 day' : `${days} days`);
 
