@@ -1,5 +1,5 @@
-import { addDays, currentStreak, DailyDifficulty, DateKey, Medal } from '../game/daily';
-import { AppState, isInProgress, resultsToShow, ThemeSetting } from '../state/reducer';
+import { addDays, currentStreak, DailyDifficulty, DateKey, Medal, medalOf } from '../game/daily';
+import { AppState, isInProgress, ThemeSetting } from '../state/reducer';
 import type { ColorName } from '../theme';
 
 /** All that the home screen widget shows. */
@@ -14,9 +14,9 @@ export type WidgetData = {
 };
 
 export function widgetData(state: AppState, today: DateKey): WidgetData {
-  const results = resultsToShow(state, today);
+  const results = state.daily;
   const result = results[today];
-  const lit = result !== undefined && result.medal !== 'failed';
+  const lit = medalOf(result) !== null;
   let status = "Play today's puzzle";
   if (lit) status = 'Solved today';
   else if (result) status = 'Try again today';
@@ -24,7 +24,7 @@ export function widgetData(state: AppState, today: DateKey): WidgetData {
 
   const week = [-6, -5, -4, -3, -2, -1, 0].map((days) => {
     const day = addDays(today, days);
-    return { day, medal: results[day]?.medal ?? null, difficulty: results[day]?.difficulty ?? null };
+    return { day, medal: medalOf(results[day]), difficulty: results[day]?.difficulty ?? null };
   });
   return { streak: currentStreak(state.daily, today), lit, status, week, theme: state.settings.theme, color: state.settings.color };
 }

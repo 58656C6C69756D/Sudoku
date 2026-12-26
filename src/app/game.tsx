@@ -16,7 +16,7 @@ import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
 import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime, nameGame } from '../format';
-import { currentStreak, DailyDifficulty } from '../game/daily';
+import { currentStreak, DailyDifficulty, medalOf } from '../game/daily';
 import { colOf, rowOf } from '../game/grid';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
@@ -185,6 +185,7 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
 
   const time = formatTime(game.seconds);
   const result = game.date === null ? undefined : state.daily[game.date];
+  const medal = medalOf(result);
   let title = 'Solved';
   let message: string;
   const failed = game.status === 'failed';
@@ -219,9 +220,9 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
       title={title}
       message={message}
       picture={
-        result ? (
+        result && medal ? (
           <Animated.View entering={ZoomIn.springify().delay(150)}>
-            <Medal medal={result.medal} difficulty={result.difficulty} size={128} ribbon />
+            <Medal medal={medal} difficulty={result.difficulty} size={128} ribbon />
           </Animated.View>
         ) : null
       }

@@ -25,9 +25,8 @@ Choose hard, expert or master each day. Everyone who picks the same level that d
 | Silver sparkle | Solved with 2 hearts left |
 | Bronze check | Solved with 1 heart left |
 | Iron ring | Solved after a retry |
-| Gray cross | Failed, or started on an earlier day and not solved yet |
 
-The question mark on the daily puzzle page shows this list too. The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
+The question mark on the daily puzzle page shows this list too. A puzzle that isn't solved has no medal. The medal's shape shows the level: a disc for hard, a hexagon for expert and a dark burst for master.
 
 You can play the puzzles of past days at any time and earn their medals. A streak counts days in a row, whichever medal you got, but only if you solved each puzzle on its own day.
 

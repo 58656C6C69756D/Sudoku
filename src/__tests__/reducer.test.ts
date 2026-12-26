@@ -1,4 +1,4 @@
-import { currentStreak } from '../game/daily';
+import { currentStreak, medalOf } from '../game/daily';
 import { bit, newlyCompleted } from '../game/grid';
 import {
   Action,
@@ -9,7 +9,6 @@ import {
   initialState,
   Move,
   reducer,
-  resultsToShow,
 } from '../state/reducer';
 import { ratingScale, rangeAfterDrag, summarize } from '../state/history';
 import { readV3, upgradeV1, upgradeV2 } from '../state/storage';
@@ -138,10 +137,10 @@ test('a daily puzzle in progress or solved is not started over', () => {
   expect(run(won, startDaily)).toBe(won);
 });
 
-test('an unfinished puzzle shows as not solved from the next day, and can still be continued', () => {
-  expect(resultsToShow(daily, day)).toEqual({});
-  expect(resultsToShow(daily, '2026-12-27')[day].medal).toBe('failed');
-  expect(daily.games[day].status).toBe('playing');
+test('a daily puzzle has no medal until it is solved', () => {
+  expect(medalOf(daily.daily[day])).toBeNull();
+  expect(medalOf(makeErrors(daily, day, 3).daily[day])).toBeNull();
+  expect(medalOf(solve(daily, day).daily[day])).toBe('gold');
 });
 
 test('games are kept apart, listed newest first, and one can make room for another', () => {

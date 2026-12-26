@@ -3,13 +3,13 @@ import {
   bestStreak,
   currentStreak,
   DAILY_DIFFICULTIES,
+  DailyResult,
   DailyResults,
   dailyPuzzle,
-  Medal,
   toDateKey,
 } from '../game/daily';
 
-const results = (days: Record<string, Medal>): DailyResults =>
+const results = (days: Record<string, DailyResult['medal']>): DailyResults =>
   Object.fromEntries(
     Object.entries(days).map(([day, medal]) => [day, { medal, errors: 0, seconds: 60, tries: 1, onTime: medal !== 'failed', difficulty: 'hard' }]),
   );

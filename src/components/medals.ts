@@ -5,5 +5,4 @@ export const MEDAL_NAMES: Record<Medal, string> = {
   silver: '2 hearts left',
   bronze: '1 heart left',
   iron: 'Solved after a retry',
-  failed: 'Not solved',
 };

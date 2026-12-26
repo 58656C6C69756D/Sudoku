@@ -1,4 +1,4 @@
-import { DailyDifficulty, DailyResults, DateKey, HEARTS, HINT_COST, medalForErrors } from '../game/daily';
+import { DailyDifficulty, DailyResult, DailyResults, DateKey, HEARTS, HINT_COST, medalForErrors } from '../game/daily';
 import { DIFFICULTIES, Difficulty, Puzzle } from '../game/puzzles';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 import type { ColorName } from '../theme';
@@ -110,17 +110,6 @@ export const classicGames = ({ games }: AppState): [GameId, Game][] =>
   Object.entries(games)
     .filter(([, game]) => game.date === null && isInProgress(game))
     .reverse();
-
-/** The results with past puzzles that were started but not solved, which count as not solved until they are. */
-export function resultsToShow({ games, daily }: AppState, today: DateKey): DailyResults {
-  const shown = { ...daily };
-  for (const { date, difficulty, errors, hints, seconds, tries, status } of Object.values(games)) {
-    if (date === null || date >= today || status !== 'playing') continue;
-    // Only startDaily sets a date, and it takes only the daily levels.
-    shown[date] = { medal: 'failed', errors, hints, seconds, tries, onTime: false, difficulty: difficulty as DailyDifficulty };
-  }
-  return shown;
-}
 
 function createGame(difficulty: Difficulty, { puzzle, solution, rating }: Puzzle, date: DateKey | null): Game {
   return {
@@ -259,7 +248,7 @@ function finish(before: AppState, id: GameId, finished: Game, today: DateKey): A
   if (date !== null) {
     const medal = status === 'solved' ? medalForErrors(errors) : 'failed';
     const onTime = status === 'solved' && date === today;
-    const result = { medal, errors, hints, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
+    const result: DailyResult = { medal, errors, hints, seconds, tries, onTime, difficulty: difficulty as DailyDifficulty };
     return { ...state, games, daily: { ...state.daily, [date]: result } };
   }
   if (status === 'failed') return { ...state, games };
