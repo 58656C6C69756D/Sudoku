@@ -2,41 +2,42 @@ import { useColorScheme } from 'react-native';
 
 const light = {
   dark: false,
-  background: '#E6EEEA',
-  surface: '#FFFFFF',
-  ink: '#12312B',
-  muted: '#536A63',
-  /** Digits the player wrote, and the main buttons. */
-  accent: '#0A6E53',
-  onAccent: '#FFFFFF',
-  /** The highlighter: the selected cell and whatever is switched on. */
-  marker: '#FFD057',
-  onMarker: '#12312B',
-  match: '#FFEDB8',
-  related: '#EDF4F0',
-  thinLine: '#BCCDC6',
-  error: '#BE2D1B',
-  errorBackground: '#FBDDD7',
-  scrim: 'rgba(8, 28, 23, 0.55)',
+  background: '#FFFFFF',
+  /** Cards and grouped rows. */
+  surface: '#F4F4F5',
+  pressed: '#E7E7EA',
+  ink: '#18181B',
+  muted: '#62626B',
+  line: '#DCDCE0',
+  /** The board's frame and the lines between its boxes. */
+  boardLine: '#3F3F46',
+  /** Digits the player wrote. */
+  accent: '#2456E6',
+  selected: '#C5D5FF',
+  match: '#E2EAFF',
+  related: '#F4F4F5',
+  error: '#C81E27',
+  errorBackground: '#FDE3E3',
+  scrim: 'rgba(24, 24, 27, 0.45)',
 };
 
 export type Theme = typeof light;
 
 const dark: Theme = {
   dark: true,
-  background: '#0B1916',
-  surface: '#132824',
-  ink: '#E4F1EC',
-  muted: '#94ADA5',
-  accent: '#63D3AC',
-  onAccent: '#08201A',
-  marker: '#F2BE3E',
-  onMarker: '#12231F',
-  match: '#4B431F',
-  related: '#1B3630',
-  thinLine: '#31514A',
-  error: '#FF9384',
-  errorBackground: '#53251F',
+  background: '#0F0F11',
+  surface: '#1C1C20',
+  pressed: '#2A2A30',
+  ink: '#F4F4F5',
+  muted: '#A3A3AD',
+  line: '#34343B',
+  boardLine: '#85858F',
+  accent: '#93B4FF',
+  selected: '#2F4888',
+  match: '#212D50',
+  related: '#1C1C20',
+  error: '#FF8F8F',
+  errorBackground: '#4A1E21',
   scrim: 'rgba(0, 0, 0, 0.65)',
 };
 

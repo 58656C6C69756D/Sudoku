@@ -1,14 +1,19 @@
 import { createContext, Dispatch, PropsWithChildren, use, useEffect, useReducer, useState } from 'react';
 
+import type { DateKey } from '../game/daily';
 import { Action, AppState, initialState, reducer } from './reducer';
 import { loadState, saveState } from './storage';
+import { useToday } from './useToday';
 
-const StateContext = createContext<[AppState, Dispatch<Action>] | null>(null);
+type Context = { state: AppState; dispatch: Dispatch<Action>; today: DateKey };
 
-/** Holds the game, stats and settings, and keeps a copy on the phone after every change. */
+const StateContext = createContext<Context | null>(null);
+
+/** Holds the games, medals, stats and settings, and keeps a copy on the phone after every change. */
 export function AppStateProvider({ children, onReady }: PropsWithChildren<{ onReady: () => void }>) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
+  const today = useToday();
 
   useEffect(() => {
     loadState().then((saved) => {
@@ -19,10 +24,14 @@ export function AppStateProvider({ children, onReady }: PropsWithChildren<{ onRe
   }, [onReady]);
 
   useEffect(() => {
+    if (ready) dispatch({ type: 'newDay', today });
+  }, [ready, today]);
+
+  useEffect(() => {
     if (ready) saveState(state);
   }, [ready, state]);
 
-  return <StateContext value={[state, dispatch]}>{ready ? children : null}</StateContext>;
+  return <StateContext value={{ state, dispatch, today }}>{ready ? children : null}</StateContext>;
 }
 
 export function useAppState() {

@@ -4,11 +4,15 @@ import { ALL_DIGITS, bit, countBits, Grid, onlyDigit, PEERS, UNITS } from './gri
  * How advanced the reasoning has to be to finish a puzzle:
  * 1. naked and hidden singles
  * 2. locked candidates, naked pairs and hidden pairs
- * 3. naked triples, X-wings and XY-wings
+ * 3. naked triples, hidden triples and X-wings
+ * 4. swordfish, XY-wings and XYZ-wings
  */
-export type Level = 1 | 2 | 3;
+export type Level = 1 | 2 | 3 | 4;
 
 export type LogicResult = { solved: boolean; level: Level; grid: Grid };
+
+const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const LINES = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 type Board = { grid: Grid; cand: number[] };
 
@@ -108,70 +112,80 @@ function nakedSubsets(board: Board, size: 2 | 3): boolean {
   return changed;
 }
 
-/** Two digits that fit only in the same two cells of a unit rule out everything else there. */
-function hiddenPairs(board: Board): boolean {
+/** `size` digits that fit only in the same `size` cells of a unit rule out everything else there. */
+function hiddenSubsets(board: Board, size: 2 | 3): boolean {
   let changed = false;
   for (const unit of UNITS) {
-    for (let a = 1; a <= 8; a++) {
-      const cellsA = unit.filter((cell) => board.cand[cell] & bit(a));
-      if (cellsA.length !== 2) continue;
-      for (let b = a + 1; b <= 9; b++) {
-        const cellsB = unit.filter((cell) => board.cand[cell] & bit(b));
-        if (cellsB.length !== 2 || cellsB[0] !== cellsA[0] || cellsB[1] !== cellsA[1]) continue;
-        const others = ALL_DIGITS & ~(bit(a) | bit(b));
-        for (const cell of cellsA) changed = remove(board, cell, others) || changed;
-      }
-    }
+    /** For each digit, a bitmask of the places in the unit where it fits. */
+    const places = DIGITS.map((digit) =>
+      unit.reduce((mask, cell, i) => (board.cand[cell] & bit(digit) ? mask | (1 << i) : mask), 0),
+    );
+    const few = DIGITS.filter((digit) => places[digit - 1] && countBits(places[digit - 1]) <= size);
+    forEachSubset(few, size, (digits) => {
+      const used = digits.reduce((mask, digit) => mask | places[digit - 1], 0);
+      if (countBits(used) !== size) return;
+      const others = ALL_DIGITS & ~digits.reduce((mask, digit) => mask | bit(digit), 0);
+      unit.forEach((cell, i) => {
+        if (used & (1 << i)) changed = remove(board, cell, others) || changed;
+      });
+    });
   }
   return changed;
 }
 
-/** A digit limited to the same two columns in two rows can't be elsewhere in those columns, and vice versa. */
-function xWings(board: Board): boolean {
+/**
+ * If a digit's places in `size` rows all lie in the same `size` columns, it can't be elsewhere in
+ * those columns, and vice versa. That is an X-wing for 2 and a swordfish for 3.
+ */
+function fish(board: Board, size: 2 | 3): boolean {
   let changed = false;
   for (const [base, cover] of [[0, 9], [9, 0]]) {
-    for (let digit = 1; digit <= 9; digit++) {
-      const spots = UNITS.slice(base, base + 9).map((unit) =>
-        unit.flatMap((cell, index) => (board.cand[cell] & bit(digit) ? [index] : [])),
+    for (const digit of DIGITS) {
+      const places = UNITS.slice(base, base + 9).map((unit) =>
+        unit.reduce((mask, cell, i) => (board.cand[cell] & bit(digit) ? mask | (1 << i) : mask), 0),
       );
-      for (let a = 0; a < 8; a++) {
-        if (spots[a].length !== 2) continue;
-        for (let b = a + 1; b < 9; b++) {
-          if (spots[b].length !== 2 || spots[b][0] !== spots[a][0] || spots[b][1] !== spots[a][1]) continue;
-          for (const index of spots[a]) {
-            UNITS[cover + index].forEach((cell, line) => {
-              if (line !== a && line !== b) changed = remove(board, cell, bit(digit)) || changed;
-            });
-          }
+      const lines = LINES.filter((line) => places[line] && countBits(places[line]) <= size);
+      forEachSubset(lines, size, (subset) => {
+        const used = subset.reduce((mask, line) => mask | places[line], 0);
+        if (countBits(used) !== size) return;
+        for (const crossing of LINES) {
+          if (!(used & (1 << crossing))) continue;
+          UNITS[cover + crossing].forEach((cell, line) => {
+            if (!subset.includes(line)) changed = remove(board, cell, bit(digit)) || changed;
+          });
         }
-      }
+      });
     }
   }
   return changed;
 }
 
 /**
- * A pivot cell with candidates XY sees one cell with XZ and another with YZ. Whichever digit the pivot
- * takes, one of the other two is Z, so a cell that sees both of those can't be Z.
+ * A pivot cell sees one cell with candidates XZ and another with YZ. In an XY-wing the pivot holds XY,
+ * so one of the other two is Z, and a cell that sees both can't be Z. In an XYZ-wing the pivot holds
+ * XYZ, so one of the three is Z, and a cell that sees all of them can't be Z.
  */
-function xyWings(board: Board): boolean {
+function wings(board: Board, pivotSize: 2 | 3): boolean {
   const { cand } = board;
   let changed = false;
-  for (let pivot = 0; pivot < 81; pivot++) {
-    if (countBits(cand[pivot]) !== 2) continue;
-    const wings = PEERS[pivot].filter(
-      (cell) => countBits(cand[cell]) === 2 && countBits(cand[cell] & cand[pivot]) === 1,
+  for (let pivot = 0; pivot < 81 && !changed; pivot++) {
+    const xyz = cand[pivot];
+    if (countBits(xyz) !== pivotSize) continue;
+    const pairs = PEERS[pivot].filter(
+      (cell) => countBits(cand[cell]) === 2 && countBits(cand[cell] & xyz) === pivotSize - 1,
     );
-    forEachSubset(wings, 2, ([a, b]) => {
-      const z = cand[a] & cand[b] & ~cand[pivot];
-      if (!z || (cand[a] & cand[pivot]) === (cand[b] & cand[pivot])) return;
+    forEachSubset(pairs, 2, ([a, b]) => {
+      const z = cand[a] & cand[b];
+      if (countBits(z) !== 1 || cand[a] === cand[b]) return;
+      if (pivotSize === 2 ? (z & xyz) !== 0 : (cand[a] | cand[b]) !== xyz) return;
       for (const cell of PEERS[a]) {
-        if (cell !== b && PEERS[b].includes(cell)) changed = remove(board, cell, z) || changed;
+        if (cell === b || cell === pivot || !PEERS[b].includes(cell)) continue;
+        if (pivotSize === 3 && !PEERS[pivot].includes(cell)) continue;
+        changed = remove(board, cell, z) || changed;
       }
     });
-    if (changed) return true;
   }
-  return false;
+  return changed;
 }
 
 function forEachSubset(cells: number[], size: 2 | 3, visit: (subset: number[]) => void) {
@@ -183,28 +197,38 @@ function forEachSubset(cells: number[], size: 2 | 3, visit: (subset: number[]) =
   }
 }
 
+type Technique = (board: Board) => boolean;
+
+/** What each level adds. A technique says whether it ruled anything out. */
+export const TECHNIQUES: { name: string; level: Level; apply: Technique }[] = [
+  { name: 'locked candidates', level: 2, apply: lockedCandidates },
+  { name: 'naked pairs', level: 2, apply: (board) => nakedSubsets(board, 2) },
+  { name: 'hidden pairs', level: 2, apply: (board) => hiddenSubsets(board, 2) },
+  { name: 'naked triples', level: 3, apply: (board) => nakedSubsets(board, 3) },
+  { name: 'hidden triples', level: 3, apply: (board) => hiddenSubsets(board, 3) },
+  { name: 'X-wing', level: 3, apply: (board) => fish(board, 2) },
+  { name: 'swordfish', level: 4, apply: (board) => fish(board, 3) },
+  { name: 'XY-wing', level: 4, apply: (board) => wings(board, 2) },
+  { name: 'XYZ-wing', level: 4, apply: (board) => wings(board, 3) },
+];
+
 /**
  * Solves a puzzle the way a person would, without guessing, using techniques up to `maxLevel`.
- * Every step is forced, so a puzzle this solves has exactly one solution.
+ * Every step is forced, so a puzzle this solves has exactly one solution. The level in the result is
+ * the one the puzzle needs, because a technique is only tried when all the easier ones are stuck.
  */
-export function solveWithLogic(puzzle: Grid, maxLevel: Level = 3): LogicResult {
+export function solveWithLogic(puzzle: Grid, maxLevel: Level = 4, without?: string): LogicResult {
+  const techniques = TECHNIQUES.filter(({ name, level }) => level <= maxLevel && name !== without);
   const board = createBoard(puzzle);
   let level: Level = 1;
   for (;;) {
     const single = findSingle(board);
     if (single) {
       place(board, ...single);
-    } else if (maxLevel >= 2 && (lockedCandidates(board) || nakedSubsets(board, 2) || hiddenPairs(board))) {
-      if (level < 2) level = 2;
-    } else if (maxLevel >= 3 && (nakedSubsets(board, 3) || xWings(board) || xyWings(board))) {
-      level = 3;
-    } else {
-      return { solved: board.grid.every(Boolean), level, grid: board.grid };
+      continue;
     }
+    const used = techniques.find(({ apply }) => apply(board));
+    if (!used) return { solved: board.grid.every(Boolean), level, grid: board.grid };
+    if (used.level > level) level = used.level;
   }
-}
-
-/** An empty cell that can be worked out right now from the digits on the board, if there is one. */
-export function findNextCell(values: Grid): number | null {
-  return findSingle(createBoard(values))?.[0] ?? null;
 }

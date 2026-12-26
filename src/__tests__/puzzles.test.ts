@@ -1,16 +1,11 @@
+import { seededRandom } from '../game/daily';
 import { DIFFICULTIES, generatePuzzle, RULES } from '../game/generator';
+import expertBank from '../game/bank/expert.json';
+import swordfishBank from '../game/bank/swordfish.json';
+import xyWingBank from '../game/bank/xy-wing.json';
+import xyzWingBank from '../game/bank/xyz-wing.json';
 import { findConflicts, Grid, PEERS, UNITS } from '../game/grid';
-import { findNextCell, solveWithLogic } from '../game/solver';
-
-/** A repeatable stand-in for Math.random, so that a failure can be reproduced. */
-function seeded(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { solveWithLogic } from '../game/solver';
 
 /** Counts solutions by brute force, up to 2, without using any of the app's solving logic. */
 function countSolutions(puzzle: Grid): number {
@@ -43,7 +38,7 @@ describe.each(DIFFICULTIES)('%s puzzles', (difficulty) => {
   const { level, minClues } = RULES[difficulty];
 
   test('are valid, have one solution and need the right techniques', async () => {
-    const random = seeded(7);
+    const random = seededRandom('test');
     for (let i = 0; i < 12; i++) {
       const { puzzle, solution } = await generatePuzzle(difficulty, random);
       for (const unit of UNITS) {
@@ -61,9 +56,21 @@ test('solves a known puzzle', () => {
   const puzzle = parse('530070000600195000098000060800060003400803001700020006060000280000419005000080079');
   const solution = parse('534678912672195348198342567859761423426853791713924856961537284287419635345286179');
   expect(solveWithLogic(puzzle)).toEqual({ solved: true, level: 1, grid: solution });
-  const next = findNextCell(puzzle);
-  expect(next).not.toBeNull();
-  expect(puzzle[next!]).toBe(0);
+});
+
+test.each([
+  ['X-wings and triples', expertBank, 3, undefined],
+  ['a swordfish', swordfishBank, 4, 'swordfish'],
+  ['an XY-wing', xyWingBank, 4, 'XY-wing'],
+  ['an XYZ-wing', xyzWingBank, 4, 'XYZ-wing'],
+] as const)('every stored puzzle for %s needs it and has one solution', (_, bank, level, technique) => {
+  expect(new Set(bank).size).toBe(bank.length);
+  for (const text of bank) {
+    const puzzle = parse(text);
+    expect(solveWithLogic(puzzle)).toMatchObject({ solved: true, level });
+    if (technique) expect(solveWithLogic(puzzle, level, technique).solved).toBe(false);
+    expect(countSolutions(puzzle)).toBe(1);
+  }
 });
 
 test('does not claim to solve a puzzle with many solutions', () => {
