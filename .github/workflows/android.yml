@@ -1,7 +1,9 @@
-name: Android app
+name: Release
 
-# Builds an APK that installs straight onto an Android phone.
-# It runs only when someone creates a tag, and adds the APK to that tag's release.
+# Builds the app for Android and iPhone.
+# It runs only when someone creates a tag, and adds both files to that tag's release.
+#
+# Keep this file's name: the run number is Android's version code, and it starts over at 1 in a new file.
 on:
   push:
     tags: ['**']
@@ -10,7 +12,34 @@ permissions:
   contents: write
 
 jobs:
-  apk:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # Creating the tag on GitHub's Releases page also creates the release, so it may already exist.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag \
+              --title "Sudoku $GITHUB_REF_NAME" \
+              --notes "The README explains how to install sudoku.apk on Android and sudoku.ipa on an iPhone."
+
+  android:
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -27,8 +56,6 @@ jobs:
           java-version: 17
 
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
 
       # Android only updates an installed app if this number doesn't go down.
       - name: Number the build
@@ -48,16 +75,51 @@ jobs:
 
       - run: cp android/app/build/outputs/apk/release/app-release.apk sudoku.apk
 
-      # Creating the tag on GitHub's Releases page also creates the release, so it may already exist.
-      - name: Publish the release
+      - name: Add it to the release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" sudoku.apk --clobber
+
+  iphone:
+    needs: release
+    # Expo SDK 58 needs Xcode 26.4 or later, which this image has.
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Create the iOS project
         run: |
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" sudoku.apk --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" sudoku.apk \
-              --verify-tag \
-              --title "Sudoku $GITHUB_REF_NAME" \
-              --notes "Download sudoku.apk on an Android phone and open it to install."
-          fi
+          npx expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+
+      # Signing needs an Apple account, so the app is left unsigned. The tool that installs it signs it.
+      - name: Build the app
+        run: |
+          xcodebuild build -quiet \
+            -workspace ios/Sudoku.xcworkspace \
+            -scheme Sudoku \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO
+
+      # An IPA is a zip file with the app in a folder called Payload.
+      - name: Pack the IPA
+        run: |
+          mkdir Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/Sudoku.app Payload/
+          test -s Payload/Sudoku.app/main.jsbundle
+          zip -qry sudoku.ipa Payload
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" sudoku.ipa --clobber
