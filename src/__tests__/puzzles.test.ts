@@ -1,13 +1,10 @@
-import { seededRandom } from '../game/daily';
-import { DIFFICULTIES, generatePuzzle, RULES } from '../game/generator';
-import expertBank from '../game/bank/expert.json';
-import swordfishBank from '../game/bank/swordfish.json';
-import xyWingBank from '../game/bank/xy-wing.json';
-import xyzWingBank from '../game/bank/xyz-wing.json';
+import bank from '../game/bank.json';
+import { dailyPuzzle, seededRandom } from '../game/daily';
 import { findConflicts, Grid, PEERS, UNITS } from '../game/grid';
-import { solveWithLogic } from '../game/solver';
+import { countPuzzles, RATINGS, solve, takePuzzle } from '../game/puzzles';
+import { levelOf, LEVELS } from '../game/ratings';
 
-/** Counts solutions by brute force, up to 2, without using any of the app's solving logic. */
+/** Counts solutions by brute force, up to 2. */
 function countSolutions(puzzle: Grid): number {
   const grid = [...puzzle];
   const search = (): number => {
@@ -34,47 +31,67 @@ function countSolutions(puzzle: Grid): number {
 
 const parse = (text: string): Grid => [...text].map(Number);
 
-describe.each(DIFFICULTIES)('%s puzzles', (difficulty) => {
-  const { level, minClues } = RULES[difficulty];
-
-  test('are valid, have one solution and need the right techniques', async () => {
-    const random = seededRandom('test');
-    for (let i = 0; i < 12; i++) {
-      const { puzzle, solution } = await generatePuzzle(difficulty, random);
-      for (const unit of UNITS) {
-        expect(unit.map((cell) => solution[cell]).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-      }
-      expect(puzzle.every((digit, cell) => !digit || digit === solution[cell])).toBe(true);
-      expect(puzzle.filter(Boolean).length).toBeGreaterThanOrEqual(minClues);
-      expect(countSolutions(puzzle)).toBe(1);
-      expect(solveWithLogic(puzzle)).toEqual({ solved: true, level, grid: solution });
-    }
-  });
-});
+function expectValid({ puzzle, solution }: { puzzle: Grid; solution: Grid }) {
+  for (const unit of UNITS) {
+    expect(unit.map((cell) => solution[cell]).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  }
+  expect(puzzle.every((digit, cell) => !digit || digit === solution[cell])).toBe(true);
+  expect(countSolutions(puzzle)).toBe(1);
+}
 
 test('solves a known puzzle', () => {
   const puzzle = parse('530070000600195000098000060800060003400803001700020006060000280000419005000080079');
   const solution = parse('534678912672195348198342567859761423426853791713924856961537284287419635345286179');
-  expect(solveWithLogic(puzzle)).toEqual({ solved: true, level: 1, grid: solution });
+  expect(solve(puzzle)).toEqual(solution);
 });
 
-test.each([
-  ['X-wings and triples', expertBank, 3, undefined],
-  ['a swordfish', swordfishBank, 4, 'swordfish'],
-  ['an XY-wing', xyWingBank, 4, 'XY-wing'],
-  ['an XYZ-wing', xyzWingBank, 4, 'XYZ-wing'],
-] as const)('every stored puzzle for %s needs it and has one solution', (_, bank, level, technique) => {
-  expect(new Set(bank).size).toBe(bank.length);
-  for (const text of bank) {
-    const puzzle = parse(text);
-    expect(solveWithLogic(puzzle)).toMatchObject({ solved: true, level });
-    if (technique) expect(solveWithLogic(puzzle, level, technique).solved).toBe(false);
-    expect(countSolutions(puzzle)).toBe(1);
+test('the bank is complete, and no puzzle is in it twice', () => {
+  const all = Object.values(bank).flatMap((puzzles) => puzzles.match(/[0-9]{81}/g) ?? []);
+  expect(all.length).toBe(50_000);
+  expect(new Set(all).size).toBe(all.length);
+  expect(LEVELS.map(countPuzzles)).toEqual([10_000, 10_000, 10_000, 10_000]);
+});
+
+test('every rating belongs to one level, or is above master', () => {
+  expect(RATINGS).toEqual([...RATINGS].sort((a, b) => a - b));
+  expect([1.5, 2, 2.3, 2.8, 3, 3.4, 3.6, 4.2, 4.3, 9.3].map(levelOf)).toEqual([
+    'normal', 'normal', 'hard', 'hard', 'expert', 'expert', 'master', 'master', undefined, undefined,
+  ]);
+  for (const rating of RATINGS.filter((rating) => rating <= 4.2)) expect(levelOf(rating)).toBeDefined();
+});
+
+test('there is a valid puzzle for every rating', () => {
+  for (const rating of RATINGS) {
+    const puzzle = takePuzzle(rating, 0, () => 0.999);
+    expectValid(puzzle);
+    expect(countPuzzles(rating)).toBeGreaterThan(0);
   }
 });
 
-test('does not claim to solve a puzzle with many solutions', () => {
-  expect(solveWithLogic(new Array(81).fill(0)).solved).toBe(false);
+describe.each(LEVELS)('%s puzzles', (difficulty) => {
+  test('are valid and have one solution', () => {
+    // Spread over the bank, because checking all of it takes minutes.
+    for (let place = 0; place < countPuzzles(difficulty); place += 250) {
+      expectValid(takePuzzle(difficulty, place, seededRandom(`test ${place}`)));
+    }
+  });
+
+  test('look different each time', () => {
+    const random = seededRandom('test');
+    const first = takePuzzle(difficulty, 0, random).puzzle;
+    const again = takePuzzle(difficulty, 0, random).puzzle;
+    expect(again).not.toEqual(first);
+    expect(again.filter(Boolean).length).toBe(first.filter(Boolean).length);
+  });
+});
+
+test('daily puzzles start over after the last one, still in a new look', () => {
+  // 10,000 days apart
+  const first = dailyPuzzle('2026-12-28', 'hard');
+  const later = dailyPuzzle('2054-05-15', 'hard');
+  expectValid(later);
+  expect(later.puzzle).not.toEqual(first.puzzle);
+  expect(later.puzzle.filter(Boolean).length).toBe(first.puzzle.filter(Boolean).length);
 });
 
 test('finds repeated digits', () => {

@@ -14,7 +14,7 @@ import {
   DailyDifficulty,
   DateKey,
   fromDateKey,
-  generateDailyPuzzle,
+  dailyPuzzle,
   streakDays,
 } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
@@ -59,7 +59,6 @@ export default function DailyScreen() {
 function DayPanel({ day }: { day: DateKey }) {
   const theme = useTheme();
   const { state, dispatch, today } = useAppState();
-  const [creating, setCreating] = useState(false);
   const [level, setLevel] = useState<DailyDifficulty>('hard');
   const isToday = day === today;
   const result = resultsToShow(state, today)[day];
@@ -69,13 +68,10 @@ function DayPanel({ day }: { day: DateKey }) {
   const failed = !playing && result?.medal === 'failed';
   const choosing = !result && !playing;
 
-  const play = async () => {
+  const play = () => {
     if (!playing) {
-      setCreating(true);
       const difficulty = result?.difficulty ?? level;
-      const puzzle = await generateDailyPuzzle(day, difficulty);
-      dispatch({ type: 'startDaily', date: day, difficulty, puzzle });
-      setCreating(false);
+      dispatch({ type: 'startDaily', date: day, difficulty, puzzle: dailyPuzzle(day, difficulty) });
     }
     router.push(`/game?id=${day}`);
   };
@@ -92,8 +88,7 @@ function DayPanel({ day }: { day: DateKey }) {
   else detail = 'It counts for a medal, but not for your streak.';
 
   let action: string | null = null;
-  if (creating) action = 'Making the puzzle…';
-  else if (playing) action = 'Continue';
+  if (playing) action = 'Continue';
   else if (failed) action = 'Try again';
   else if (choosing) action = `Play ${DIFFICULTY_NAMES[level].toLowerCase()}`;
 
@@ -108,19 +103,18 @@ function DayPanel({ day }: { day: DateKey }) {
           <Text style={[styles.detail, { color: theme.muted }]}>{detail}</Text>
         </View>
       </View>
-      {choosing ? <LevelChoice level={level} disabled={creating} onChange={setLevel} /> : null}
-      {action ? <Button label={action} disabled={creating} onPress={play} /> : null}
+      {choosing ? <LevelChoice level={level} onChange={setLevel} /> : null}
+      {action ? <Button label={action} onPress={play} /> : null}
     </View>
   );
 }
 
 type LevelChoiceProps = {
   level: DailyDifficulty;
-  disabled: boolean;
   onChange: (level: DailyDifficulty) => void;
 };
 
-function LevelChoice({ level, disabled, onChange }: LevelChoiceProps) {
+function LevelChoice({ level, onChange }: LevelChoiceProps) {
   const theme = useTheme();
   const looks = useLevelLooks();
   return (
@@ -132,8 +126,7 @@ function LevelChoice({ level, disabled, onChange }: LevelChoiceProps) {
             key={option}
             accessibilityRole="radio"
             accessibilityLabel={DIFFICULTY_NAMES[option]}
-            accessibilityState={{ checked: chosen, disabled }}
-            disabled={disabled}
+            accessibilityState={{ checked: chosen }}
             onPress={() => onChange(option)}
             style={[styles.ring, { borderColor: chosen ? theme.ink : 'transparent' }]}>
             <View style={[styles.level, { backgroundColor: looks[option].background }]}>

@@ -15,13 +15,14 @@ import { IconButton } from '../components/IconButton';
 import { Medal } from '../components/Medal';
 import { StreakCelebration } from '../components/StreakCelebration';
 import { SOLVED_WAVE } from '../components/Wave';
-import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime } from '../format';
+import { countHints, describeSolve, DIFFICULTY_NAMES, formatTime, nameGame } from '../format';
 import { currentStreak, DailyDifficulty } from '../game/daily';
 import { colOf, rowOf } from '../game/grid';
 import { vibrateEnd, vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Game, GameId, Move } from '../state/reducer';
 import { useTheme } from '../theme';
+import { useBannerHeight } from '../update/BannerHeight';
 
 const MARGIN = 12;
 const MAX_BOARD = 620;
@@ -36,6 +37,7 @@ export default function GameScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const bannerHeight = useBannerHeight();
   const id = useLocalSearchParams<{ id?: string }>().id ?? '';
   const { state, dispatch, today } = useAppState();
   const { settings } = state;
@@ -106,7 +108,7 @@ export default function GameScreen() {
   if (!game) return <Redirect href="/" />;
 
   const width = window.width - insets.left - insets.right - MARGIN * 2;
-  const height = window.height - insets.top - insets.bottom;
+  const height = window.height - insets.top - insets.bottom - bannerHeight;
   const sideBySide = width > height;
   const boardSize = sideBySide
     ? Math.min(height - 120, width / 2 - MARGIN, MAX_BOARD)
@@ -119,7 +121,7 @@ export default function GameScreen() {
   });
   const heartAt = (place: number) => ({ x: HEARTS_LEFT + heartOffset(game, place), y: STATUS_HEIGHT / 2 });
   const full = game.values.every(Boolean);
-  const level = DIFFICULTY_NAMES[game.difficulty];
+  const level = nameGame(game);
 
   return (
     <ScrollView
@@ -190,6 +192,8 @@ function EndDialog({ id, visible }: { id: GameId; visible: boolean }) {
     if (result) message = 'You made a mistake with no hearts left. You can try again, but the hearts you lost still count towards your medal.';
   } else if (result) {
     message = `${describeSolve(game)}.${result.onTime ? '' : ' It was from an earlier day, so your streak stays as it is.'}`;
+  } else if (game.difficulty === 'custom') {
+    message = `${describeSolve(game)}.`;
   } else if (game.hints) {
     message = `${time} with ${countHints(game.hints)}. Only games without hints set a best time.`;
   } else {

@@ -1,5 +1,5 @@
 import { DailyDifficulty, DailyResults, DateKey, HINT_COST, MAX_ERRORS, medalForErrors } from '../game/daily';
-import { DIFFICULTIES, Difficulty, Puzzle } from '../game/generator';
+import { DIFFICULTIES, Difficulty, Puzzle } from '../game/puzzles';
 import { bit, Grid, hasDigit, PEERS } from '../game/grid';
 import type { ColorName } from '../theme';
 
@@ -33,6 +33,7 @@ export type Game = Puzzle & {
   status: 'playing' | 'solved' | 'failed';
 };
 
+/** Custom games set no best time, because their ratings differ too much. */
 export type DifficultyStats = { solved: number; bestSeconds: number | null };
 export type Stats = Record<Difficulty, DifficultyStats>;
 
@@ -45,6 +46,12 @@ export type Settings = {
   color: ColorName;
   /** Whether games have a button for hints. */
   hints: boolean;
+  /** Whether a banner tells about new versions. */
+  updateMessages: boolean;
+  /** A new version that the person doesn't want to be told about again. */
+  skippedVersion: string | null;
+  /** The rating last chosen for a custom game. */
+  customRating: number;
 };
 
 export type AppState = {
@@ -80,7 +87,15 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
-  settings: { vibration: 2, theme: 'system', color: 'blue', hints: false },
+  settings: {
+    vibration: 2,
+    theme: 'system',
+    color: 'blue',
+    hints: false,
+    updateMessages: true,
+    skippedVersion: null,
+    customRating: 5,
+  },
 };
 
 export const isInProgress = (game: Game | undefined): game is Game => game?.status === 'playing';
@@ -102,12 +117,13 @@ export function resultsToShow({ games, daily }: AppState, today: DateKey): Daily
   return shown;
 }
 
-function createGame(difficulty: Difficulty, { puzzle, solution }: Puzzle, date: DateKey | null): Game {
+function createGame(difficulty: Difficulty, { puzzle, solution, rating }: Puzzle, date: DateKey | null): Game {
   return {
     difficulty,
     date,
     puzzle,
     solution,
+    rating,
     values: [...puzzle],
     notes: new Array(81).fill(0),
     selected: null,
@@ -233,7 +249,7 @@ function finish(state: AppState, id: GameId, finished: Game, today: DateKey): Ap
   if (status === 'failed') return { ...state, games };
   const { solved, bestSeconds } = state.stats[difficulty];
   // A time with hints is no record.
-  const best = hints ? bestSeconds : Math.min(seconds, bestSeconds ?? Infinity);
+  const best = hints || difficulty === 'custom' ? bestSeconds : Math.min(seconds, bestSeconds ?? Infinity);
   return { ...state, games, stats: { ...state.stats, [difficulty]: { solved: solved + 1, bestSeconds: best } } };
 }
 
@@ -276,8 +292,10 @@ function startDaily(state: AppState, date: DateKey, difficulty: DailyDifficulty,
 function startClassic(state: AppState, action: Extract<Action, { type: 'startClassic' }>): AppState {
   const games = withoutFinished(state.games);
   if (action.replaces) delete games[action.replaces];
-  games[action.id] = createGame(action.difficulty, action.puzzle, null);
-  return { ...state, games };
+  const { id, difficulty, puzzle } = action;
+  games[id] = createGame(difficulty, puzzle, null);
+  if (difficulty !== 'custom' || !puzzle.rating) return { ...state, games };
+  return { ...state, games, settings: { ...state.settings, customRating: puzzle.rating } };
 }
 
 export function reducer(state: AppState, action: Action): AppState {
