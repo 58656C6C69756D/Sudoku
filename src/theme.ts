@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { createContext, use } from 'react';
 
 const light = {
   dark: false,
@@ -18,6 +18,8 @@ const light = {
   related: '#F4F4F5',
   error: '#C81E27',
   errorBackground: '#FDE3E3',
+  /** The band behind the streak's days in the calendar. */
+  streak: '#FFE2C4',
   scrim: 'rgba(24, 24, 27, 0.45)',
 };
 
@@ -38,7 +40,13 @@ const dark: Theme = {
   related: '#1C1C20',
   error: '#FF8F8F',
   errorBackground: '#4A1E21',
+  streak: '#4D2E12',
   scrim: 'rgba(0, 0, 0, 0.65)',
 };
 
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
+export const THEMES = { light, dark };
+
+/** Set by ThemeProvider from the theme setting. */
+export const ThemeContext = createContext<Theme>(light);
+
+export const useTheme = () => use(ThemeContext);

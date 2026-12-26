@@ -1,6 +1,16 @@
-import { bit } from '../game/grid';
-import { Action, AppState, initialState, Mode, Move, reducer } from '../state/reducer';
-import { upgradeV1 } from '../state/storage';
+import { currentStreak } from '../game/daily';
+import { bit, newlyCompleted } from '../game/grid';
+import {
+  Action,
+  AppState,
+  classicGames,
+  GameId,
+  initialState,
+  Move,
+  reducer,
+  resultsToShow,
+} from '../state/reducer';
+import { upgradeV1, upgradeV2 } from '../state/storage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({}));
 
@@ -10,70 +20,80 @@ const solution = [...'5346789126721953481983425678597614234268537917139248569615
 const puzzles = { puzzle, solution };
 const day = '2026-12-26';
 
+const id = 'game';
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state);
-const play = (state: AppState, mode: Mode, ...moves: Move[]) =>
-  run(state, ...moves.map((move): Action => ({ type: 'play', mode, move })));
+const playOn = (today: string, state: AppState, game: GameId, ...moves: Move[]) =>
+  run(state, ...moves.map((move): Action => ({ type: 'play', id: game, move, today })));
+const play = (state: AppState, game: GameId, ...moves: Move[]) => playOn(day, state, game, ...moves);
 
-const classic = run(initialState, { type: 'startClassic', difficulty: 'easy', puzzle: puzzles });
-const daily = run(initialState, { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles });
+const startClassic = (game: GameId, replaces?: GameId): Action => ({
+  type: 'startClassic',
+  id: game,
+  difficulty: 'easy',
+  puzzle: puzzles,
+  replaces,
+});
+const startDaily: Action = { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles };
+const classic = run(initialState, startClassic(id));
+const daily = run(initialState, startDaily);
 const select = (cell: number): Move => ({ type: 'select', cell });
 const digit = (value: number): Move => ({ type: 'digit', digit: value });
 
 /** Enters a wrong digit in the third cell, where 4 is right, as many times as asked. */
-const makeErrors = (state: AppState, mode: Mode, count: number) =>
+const makeErrors = (state: AppState, game: GameId, count: number) =>
   Array.from({ length: count }).reduce<AppState>(
-    (s) => play(s, mode, select(2), digit(1), { type: 'undo' }),
+    (s) => play(s, game, select(2), digit(1), { type: 'undo' }),
     state,
   );
 
-const solve = (state: AppState, mode: Mode, skip = -1) =>
+const solve = (state: AppState, game: GameId, skip = -1) =>
   solution.reduce(
-    (s, value, cell) => (puzzle[cell] || cell === skip ? s : play(s, mode, select(cell), digit(value))),
+    (s, value, cell) => (puzzle[cell] || cell === skip ? s : play(s, game, select(cell), digit(value))),
     state,
   );
 
 test('enters a digit, and entering it again clears it', () => {
-  const entered = play(classic, 'classic', select(2), digit(4));
-  expect(entered.games.classic!.values[2]).toBe(4);
-  expect(play(entered, 'classic', digit(4)).games.classic!.values[2]).toBe(0);
+  const entered = play(classic, id, select(2), digit(4));
+  expect(entered.games[id].values[2]).toBe(4);
+  expect(play(entered, id, digit(4)).games[id].values[2]).toBe(0);
 });
 
 test('never changes the given digits', () => {
-  const { games } = play(classic, 'classic', select(0), digit(9), { type: 'erase' });
-  expect(games.classic!.values).toEqual(puzzle);
-  expect(games.classic!.history).toHaveLength(0);
+  const { games } = play(classic, id, select(0), digit(9), { type: 'erase' });
+  expect(games[id].values).toEqual(puzzle);
+  expect(games[id].history).toHaveLength(0);
 });
 
 test('writing a digit clears its notes nearby, and undo brings them back', () => {
-  const noted = play(classic, 'classic', { type: 'toggleNotes' }, select(3), digit(4), digit(6), {
+  const noted = play(classic, id, { type: 'toggleNotes' }, select(3), digit(4), digit(6), {
     type: 'toggleNotes',
   });
-  expect(noted.games.classic!.notes[3]).toBe(bit(4) | bit(6));
-  const written = play(noted, 'classic', select(2), digit(4));
-  expect(written.games.classic!.notes[3]).toBe(bit(6));
-  const undone = play(written, 'classic', { type: 'undo' });
-  expect(undone.games.classic!.values[2]).toBe(0);
-  expect(undone.games.classic!.notes[3]).toBe(bit(4) | bit(6));
-  expect(undone.games.classic!.errors).toBe(0);
+  expect(noted.games[id].notes[3]).toBe(bit(4) | bit(6));
+  const written = play(noted, id, select(2), digit(4));
+  expect(written.games[id].notes[3]).toBe(bit(6));
+  const undone = play(written, id, { type: 'undo' });
+  expect(undone.games[id].values[2]).toBe(0);
+  expect(undone.games[id].notes[3]).toBe(bit(4) | bit(6));
+  expect(undone.games[id].errors).toBe(0);
 });
 
 test('a solved classic game is recorded once, with its time', () => {
-  const won = solve(play(classic, 'classic', { type: 'tick' }, { type: 'tick' }), 'classic');
-  expect(won.games.classic!.status).toBe('solved');
+  const won = solve(play(classic, id, { type: 'tick' }, { type: 'tick' }), id);
+  expect(won.games[id].status).toBe('solved');
   expect(won.stats.easy).toEqual({ solved: 1, bestSeconds: 2 });
   expect(won.daily).toEqual({});
-  expect(play(won, 'classic', { type: 'tick' }, { type: 'undo' }, select(2), digit(1))).toBe(won);
+  expect(play(won, id, { type: 'tick' }, { type: 'undo' }, select(2), digit(1))).toBe(won);
 });
 
 test('a full board with a mistake is not solved', () => {
-  const full = play(solve(classic, 'classic', 2), 'classic', select(2), digit(1));
-  expect(full.games.classic!.values.every(Boolean)).toBe(true);
-  expect(full.games.classic!.status).toBe('playing');
-  expect(play(full, 'classic', digit(4)).games.classic!.status).toBe('solved');
+  const full = play(solve(classic, id, 2), id, select(2), digit(1));
+  expect(full.games[id].values.every(Boolean)).toBe(true);
+  expect(full.games[id].status).toBe('playing');
+  expect(play(full, id, digit(4)).games[id].status).toBe('solved');
 });
 
 test('mistakes never end a classic game', () => {
-  expect(makeErrors(classic, 'classic', 9).games.classic!.status).toBe('playing');
+  expect(makeErrors(classic, id, 9).games[id].status).toBe('playing');
 });
 
 test.each([
@@ -82,56 +102,93 @@ test.each([
   [2, 'bronze'],
   [3, 'bronze'],
 ])('a daily puzzle solved with %i mistakes gets %s', (errors, medal) => {
-  const won = solve(makeErrors(daily, 'daily', errors), 'daily');
-  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, tries: 1, difficulty: 'master' } });
+  const won = solve(makeErrors(daily, day, errors), day);
+  expect(won.daily).toEqual({ [day]: { medal, errors, seconds: 0, tries: 1, onTime: true, difficulty: 'master' } });
   expect(won.stats).toEqual(initialState.stats);
 });
 
-test('a fourth mistake fails the daily puzzle, and no other can be started that day', () => {
-  const failed = play(makeErrors(daily, 'daily', 3), 'daily', select(2), digit(1));
-  expect(failed.games.daily!.status).toBe('failed');
-  expect(failed.daily[day].medal).toBe('failed');
-  expect(run(failed, { type: 'startDaily', date: day, difficulty: 'master', puzzle: puzzles })).toBe(failed);
+test('a puzzle solved after its day gets a medal but is not on time', () => {
+  const won = solution.reduce(
+    (s, value, cell) => (puzzle[cell] ? s : playOn('2026-12-27', s, day, select(cell), digit(value))),
+    daily,
+  );
+  expect(won.daily[day]).toMatchObject({ medal: 'gold', onTime: false });
+});
+
+test('a fourth mistake fails the daily puzzle', () => {
+  const failed = play(makeErrors(daily, day, 3), day, select(2), digit(1));
+  expect(failed.games[day].status).toBe('failed');
+  expect(failed.daily[day]).toMatchObject({ medal: 'failed', onTime: false });
 });
 
 test('a retry starts with an empty board and adds to the mistakes and time', () => {
-  const failed = makeErrors(play(daily, 'daily', { type: 'tick' }, select(3), digit(6)), 'daily', 4);
-  const retried = run(failed, { type: 'retryDaily', today: day });
+  const failed = makeErrors(play(daily, day, { type: 'tick' }, select(3), digit(6)), day, 4);
+  const retried = run(failed, startDaily);
   expect(retried.daily).toEqual({});
-  expect(retried.games.daily).toMatchObject({ status: 'playing', values: puzzle, errors: 4, tryErrors: 0, seconds: 1 });
+  expect(retried.games[day]).toMatchObject({ status: 'playing', values: puzzle, errors: 4, tryErrors: 0, seconds: 1 });
 
-  const threeMore = makeErrors(retried, 'daily', 3);
-  expect(threeMore.games.daily!.status).toBe('playing');
-  expect(solve(threeMore, 'daily').daily[day]).toMatchObject({ medal: 'iron', errors: 7, seconds: 1, tries: 2 });
-  expect(makeErrors(retried, 'daily', 4).daily[day]).toMatchObject({ medal: 'failed', errors: 8, tries: 2 });
-  expect(run(retried, { type: 'newDay', today: '2026-12-27' }).daily[day].medal).toBe('failed');
+  const threeMore = makeErrors(retried, day, 3);
+  expect(threeMore.games[day].status).toBe('playing');
+  expect(solve(threeMore, day).daily[day]).toMatchObject({ medal: 'iron', errors: 7, seconds: 1, tries: 2 });
+  expect(makeErrors(retried, day, 4).daily[day]).toMatchObject({ medal: 'failed', errors: 8, tries: 2 });
 });
 
-test('only a failed puzzle from today can be retried', () => {
-  expect(run(daily, { type: 'retryDaily', today: day })).toBe(daily);
-  const failed = makeErrors(daily, 'daily', 4);
-  expect(run(failed, { type: 'retryDaily', today: '2026-12-27' })).toBe(failed);
+test('a daily puzzle in progress or solved is not started over', () => {
+  expect(run(daily, startDaily)).toBe(daily);
+  const won = solve(daily, day);
+  expect(run(won, startDaily)).toBe(won);
 });
 
-test('a daily puzzle left unfinished fails when the next day comes', () => {
-  expect(run(daily, { type: 'newDay', today: day })).toBe(daily);
-  expect(run(daily, { type: 'newDay', today: '2026-12-27' }).daily[day].medal).toBe('failed');
-  expect(run(initialState, { type: 'newDay', today: day }).daily).toEqual({});
+test('an unfinished puzzle shows as not solved from the next day, and can still be continued', () => {
+  expect(resultsToShow(daily, day)).toEqual({});
+  expect(resultsToShow(daily, '2026-12-27')[day].medal).toBe('failed');
+  expect(daily.games[day].status).toBe('playing');
 });
 
-test('the daily puzzle and a classic game are kept apart', () => {
-  const both = run(daily, { type: 'startClassic', difficulty: 'hard', puzzle: puzzles });
-  const played = play(both, 'classic', select(2), digit(4));
-  expect(played.games.daily).toBe(daily.games.daily);
+test('games are kept apart, listed newest first, and one can make room for another', () => {
+  const three = run(daily, startClassic('a'), startClassic('b'), startClassic('c'));
+  expect(classicGames(three).map(([game]) => game)).toEqual(['c', 'b', 'a']);
+  const played = play(three, 'b', select(2), digit(4));
+  expect(played.games.a).toBe(three.games.a);
+  expect(played.games[day]).toBe(daily.games[day]);
+  expect(classicGames(run(three, startClassic('d', 'b'))).map(([game]) => game)).toEqual(['d', 'c', 'a']);
+  expect(classicGames(solve(three, 'a')).map(([game]) => game)).toEqual(['c', 'b']);
 });
 
 test('a save from version 0.1.0 is kept', () => {
-  const { date, errors, tryErrors, tries, status, ...old } = play(classic, 'classic', select(2), digit(4)).games.classic!;
+  const { date, errors, tryErrors, tries, status, ...old } = play(classic, id, select(2), digit(4)).games[id];
   const state = upgradeV1({
     game: { ...old, solved: false, hints: 1 },
     stats: classic.stats,
-    settings: { showMistakes: false, highlightMatches: true, haptics: false },
+    settings: { haptics: false },
   });
-  expect(state.games.classic).toEqual({ ...old, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' });
-  expect(state.settings).toEqual({ showMistakes: false, highlightMatches: true, vibration: 0 });
+  expect(classicGames(state)).toEqual([
+    ['saved', { ...old, date: null, errors: 0, tryErrors: 0, tries: 1, status: 'playing' }],
+  ]);
+  expect(state.settings).toEqual({ vibration: 0, theme: 'system' });
+});
+
+test('a save from version 0.2.0 is kept, with its streak', () => {
+  const result = { errors: 0, seconds: 60, tries: 1, difficulty: 'hard' } as const;
+  const { theme, ...settings } = initialState.settings;
+  const state = upgradeV2({
+    games: { classic: classic.games[id], daily: daily.games[day] },
+    daily: { '2026-12-24': { ...result, medal: 'failed' }, '2026-12-25': { ...result, medal: 'gold' } },
+    stats: classic.stats,
+    settings,
+  });
+  expect(state.games).toEqual({ saved: classic.games[id], [day]: daily.games[day] });
+  expect(currentStreak(state.daily, day)).toBe(1);
+  expect(state.daily['2026-12-24'].onTime).toBe(false);
+});
+
+test('a move completes the rows, columns and boxes it fills correctly', () => {
+  const before = [...solution];
+  before[0] = 0;
+  const cells = newlyCompleted(before, solution, solution);
+  // The top left cell's row, column and box share some cells.
+  expect(cells).toHaveLength(21);
+  expect(cells).toContain(8);
+  expect(newlyCompleted(before, [(solution[0] % 9) + 1, ...solution.slice(1)], solution)).toEqual([]);
+  expect(newlyCompleted(solution, solution, solution)).toEqual([]);
 });

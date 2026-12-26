@@ -4,6 +4,8 @@ import type { DateKey } from '../game/daily';
 import { Action, AppState, initialState, reducer } from './reducer';
 import { loadState, saveState } from './storage';
 import { useToday } from './useToday';
+import { WidgetData, widgetData } from '../widget/data';
+import { updateWidget } from '../widget/widget';
 
 type Context = { state: AppState; dispatch: Dispatch<Action>; today: DateKey };
 
@@ -24,12 +26,14 @@ export function AppStateProvider({ children, onReady }: PropsWithChildren<{ onRe
   }, [onReady]);
 
   useEffect(() => {
-    if (ready) dispatch({ type: 'newDay', today });
-  }, [ready, today]);
-
-  useEffect(() => {
     if (ready) saveState(state);
   }, [ready, state]);
+
+  // The widget needs a new picture only when what it shows has changed, not every second.
+  const widget = JSON.stringify(widgetData(state, today));
+  useEffect(() => {
+    if (ready) updateWidget(JSON.parse(widget) as WidgetData);
+  }, [ready, widget]);
 
   return <StateContext value={{ state, dispatch, today }}>{ready ? children : null}</StateContext>;
 }

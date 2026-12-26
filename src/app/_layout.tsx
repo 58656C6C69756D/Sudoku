@@ -3,7 +3,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppStateProvider } from '../state/AppStateProvider';
+import { ThemeProvider } from '../state/ThemeProvider';
 import { useTheme } from '../theme';
+
+/** Puts the home screen under the daily puzzle when the widget opens it, so that going back leads there. */
+export const unstable_settings = { anchor: 'index' };
 
 SplashScreen.preventAutoHideAsync();
 
@@ -12,9 +16,19 @@ const hideSplash = () => {
 };
 
 export default function RootLayout() {
-  const theme = useTheme();
   return (
     <AppStateProvider onReady={hideSplash}>
+      <ThemeProvider>
+        <Screens />
+      </ThemeProvider>
+    </AppStateProvider>
+  );
+}
+
+function Screens() {
+  const theme = useTheme();
+  return (
+    <>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -32,6 +46,6 @@ export default function RootLayout() {
         <Stack.Screen name="game" options={{ title: '' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
-    </AppStateProvider>
+    </>
   );
 }

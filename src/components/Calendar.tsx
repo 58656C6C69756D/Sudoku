@@ -1,5 +1,5 @@
 import { getCalendars } from 'expo-localization';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { addDays, DailyResults, DateKey, fromDateKey, toDateKey } from '../game/daily';
@@ -14,6 +14,10 @@ type Props = {
   today: DateKey;
   selected: DateKey;
   results: DailyResults;
+  /** The days of the current streak. */
+  streak: DateKey[];
+  /** Between the month's name and the arrows. */
+  children?: ReactNode;
   onSelect: (day: DateKey) => void;
   onChangeMonth: (month: DateKey) => void;
 };
@@ -37,7 +41,7 @@ function weeksOf(month: DateKey, firstWeekday: number): (DateKey | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
 }
 
-export function Calendar({ month, today, selected, results, onSelect, onChangeMonth }: Props) {
+export function Calendar({ month, today, selected, results, streak, children, onSelect, onChangeMonth }: Props) {
   const theme = useTheme();
   const [height, setHeight] = useState(0);
   // The phone counts weekdays from 1, which is Sunday.
@@ -61,6 +65,7 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
         <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>
           {formatMonth(fromDateKey(month))}
         </Text>
+        {children}
         <View style={styles.arrows}>
           <IconButton icon="chevron-left" label="Previous month" onPress={() => move(-1)} />
           <IconButton
@@ -87,6 +92,7 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
                 day={day}
                 today={today}
                 result={results[day]}
+                streak={streak}
                 height={weekHeight}
                 selected={day === selected}
                 onPress={() => onSelect(day)}
@@ -103,8 +109,8 @@ export function Calendar({ month, today, selected, results, onSelect, onChangeMo
 
 const styles = StyleSheet.create({
   header: { height: HEADER, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -10 },
-  title: { fontSize: 20, fontWeight: '700' },
-  arrows: { flexDirection: 'row' },
+  title: { flex: 1, fontSize: 20, fontWeight: '700' },
+  arrows: { flexDirection: 'row', marginLeft: 8 },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '500', lineHeight: WEEKDAYS_ROW },
   blank: { flex: 1 },

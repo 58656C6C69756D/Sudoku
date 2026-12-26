@@ -5,17 +5,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
+import { GameTile } from '../components/GameTile';
 import { LevelPicture } from '../components/LevelPicture';
 import { LEVEL_DETAILS, useLevelLooks } from '../components/levels';
 import { DIFFICULTY_NAMES, formatTime } from '../format';
 import { DIFFICULTIES, Difficulty, generatePuzzle } from '../game/generator';
 import { useAppState } from '../state/AppStateProvider';
-import { DifficultyStats, isInProgress } from '../state/reducer';
+import { classicGames, DifficultyStats, GameId, MAX_CLASSIC_GAMES } from '../state/reducer';
 
 function describeStats({ solved, bestSeconds }: DifficultyStats): string {
   if (bestSeconds === null) return solved ? `${solved} solved` : 'Not solved yet';
   return `${solved} solved, best ${formatTime(bestSeconds)}`;
 }
+
+const newGameId = (): GameId => `game-${Date.now()}`;
 
 const GAP = 10;
 /** The header and the space around the cards. */
@@ -32,14 +35,17 @@ export default function LevelsScreen() {
   const cardHeight = Math.max(84, Math.min(150, space / DIFFICULTIES.length));
   const pictureSize = Math.min(110, cardHeight - 24);
   const [creating, setCreating] = useState<Difficulty | null>(null);
+  const games = classicGames(state);
+  /** The level to start once the player has chosen which game makes room for it. */
   const [replacing, setReplacing] = useState<Difficulty | null>(null);
 
-  const start = async (difficulty: Difficulty) => {
+  const start = async (difficulty: Difficulty, replaces?: GameId) => {
     setReplacing(null);
     setCreating(difficulty);
     const puzzle = await generatePuzzle(difficulty);
-    dispatch({ type: 'startClassic', difficulty, puzzle });
-    router.replace('/game?mode=classic');
+    const id = newGameId();
+    dispatch({ type: 'startClassic', id, difficulty, puzzle, replaces });
+    router.replace(`/game?id=${id}`);
   };
 
   return (
@@ -53,7 +59,7 @@ export default function LevelsScreen() {
             key={difficulty}
             accessibilityRole="button"
             disabled={creating !== null}
-            onPress={() => (isInProgress(state.games.classic) ? setReplacing(difficulty) : start(difficulty))}
+            onPress={() => (games.length >= MAX_CLASSIC_GAMES ? setReplacing(difficulty) : start(difficulty))}
             style={({ pressed }) => [
               styles.card,
               {
@@ -80,11 +86,15 @@ export default function LevelsScreen() {
 
       <Dialog
         visible={replacing !== null}
-        title="Start a new game?"
-        message="The game you're playing will be lost."
+        title="Which game should go?"
+        message={`You can keep ${MAX_CLASSIC_GAMES} games. Choose one to replace with the new game.`}
         onClose={() => setReplacing(null)}>
-        <Button label="Start new game" onPress={() => replacing && start(replacing)} />
-        <Button kind="plain" label="Keep playing" onPress={() => setReplacing(null)} />
+        <View style={styles.tiles}>
+          {games.map(([id, game]) => (
+            <GameTile key={id} game={game} label="Replace" onPress={() => replacing && start(replacing, id)} />
+          ))}
+        </View>
+        <Button kind="plain" label="Keep them all" onPress={() => setReplacing(null)} />
       </Dialog>
     </ScrollView>
   );
@@ -106,6 +116,7 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 14,
   },
+  tiles: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   text: { flex: 1 },
   name: { fontSize: 22, fontWeight: '700' },
   detail: { fontSize: 14, lineHeight: 19 },
