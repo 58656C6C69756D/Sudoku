@@ -45,6 +45,10 @@ export type Settings = {
   color: ColorName;
   /** Whether games have a button for hints. */
   hints: boolean;
+  /** Whether the home screen tells about new versions. */
+  updateMessages: boolean;
+  /** A new version that the person doesn't want to be told about again. */
+  skippedVersion: string | null;
 };
 
 export type AppState = {
@@ -80,7 +84,7 @@ export const initialState: AppState = {
   games: {},
   daily: {},
   stats: emptyStats(),
-  settings: { vibration: 2, theme: 'system', color: 'blue', hints: false },
+  settings: { vibration: 2, theme: 'system', color: 'blue', hints: false, updateMessages: true, skippedVersion: null },
 };
 
 export const isInProgress = (game: Game | undefined): game is Game => game?.status === 'playing';

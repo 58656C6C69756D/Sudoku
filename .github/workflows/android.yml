@@ -57,6 +57,13 @@ jobs:
 
       - run: npm ci
 
+      # The app compares its version with the newest release, so it has to be the tag's.
+      - name: Take the version from the tag
+        run: |
+          jq '(env.GITHUB_REF_NAME | ltrimstr("v")) as $tag
+            | if ($tag | test("^[0-9]+[.][0-9]+[.][0-9]+$")) then .expo.version = $tag else . end' app.json > versioned.json
+          mv versioned.json app.json
+
       # Android only updates an installed app if this number doesn't go down.
       - name: Number the build
         run: |
@@ -94,6 +101,13 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The app compares its version with the newest release, so it has to be the tag's.
+      - name: Take the version from the tag
+        run: |
+          jq '(env.GITHUB_REF_NAME | ltrimstr("v")) as $tag
+            | if ($tag | test("^[0-9]+[.][0-9]+[.][0-9]+$")) then .expo.version = $tag else . end' app.json > versioned.json
+          mv versioned.json app.json
 
       - name: Create the iOS project
         run: |

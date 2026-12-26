@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppStateProvider } from '../state/AppStateProvider';
 import { ThemeProvider } from '../state/ThemeProvider';
 import { useTheme } from '../theme';
+import { UpdateProvider } from '../update/UpdateProvider';
 
 /** Puts the home screen under the daily puzzle when the widget opens it, so that going back leads there. */
 export const unstable_settings = { anchor: 'index' };
@@ -19,7 +20,9 @@ export default function RootLayout() {
   return (
     <AppStateProvider onReady={hideSplash}>
       <ThemeProvider>
-        <Screens />
+        <UpdateProvider>
+          <Screens />
+        </UpdateProvider>
       </ThemeProvider>
     </AppStateProvider>
   );

@@ -11,6 +11,7 @@ A sudoku app for Android and iOS, built with Expo and React Native from one code
 - A light or dark theme, which follows the phone unless you choose one, in six colors.
 - Three hearts in every game. A mistake takes one and a hint takes two. A mistake without any hearts left ends the game, but you can try it again.
 - Puzzles draw themselves when they start, and lost hearts turn to dust. Animations are skipped if the phone is set to reduce motion.
+- A message when a new version is out. On Android, the app downloads and installs it. The settings show the installed version and can turn these messages off.
 - Hints, if you turn them on in the settings.
 
 ## The daily puzzle
@@ -44,6 +45,8 @@ Install Expo Go on your phone and scan the QR code that appears. The phone and c
 
 Open the repository's Releases page on your phone, download `sudoku.apk` from the latest release and open it. Android asks you to allow installs from your browser the first time.
 
+After that, the app tells you about new versions and can install them itself. The first time, Android asks you to allow installs from the app.
+
 Installing it over the old one keeps your games and best times. It's signed with a shared test key, so it can't go on Google Play.
 
 ## Install it on an iPhone
@@ -58,6 +61,8 @@ Apple only runs apps signed with an Apple account, so you need a Windows PC or a
 
 With a free account the app stops opening after 7 days. Installing it again the same way keeps your games. Sideloadly can also do that by itself while the computer is on and on the same Wi-Fi. With a paid Apple Developer account it lasts a year.
 
+The app shows a banner when a new version is out. Apple doesn't let it update itself, so install the new `sudoku.ipa` the same way.
+
 The iPhone needs iOS 16.4 or later. The home screen widget is only on Android.
 
 ## Make a release
@@ -70,6 +75,8 @@ git push origin v1.0.1
 ```
 
 GitHub then builds `sudoku.apk` and `sudoku.ipa` and adds each to that release when it's ready, which takes about 15 minutes or more. Nothing else starts a build.
+
+Use a tag with three numbers. The app takes its version from the tag, and looks at the repository's latest release to see if there's a newer one. That only works while the repository is public.
 
 ## Check it
 
@@ -93,6 +100,7 @@ The app's ID on both stores is `com.xellium.sudoku`, set in `app.json`. Change i
 
 - `src/game`: the puzzle generator, the solver and the daily puzzle's medals and streaks. It has no user interface code.
 - `src/state`: the rules of play, statistics, settings and saving.
+- `src/update`: the check for new versions and the installer.
 - `src/widget`: the Android home screen widget.
 - `src/components` and `src/app`: the board, controls and screens.
 

@@ -10,6 +10,8 @@ import { vibrateTap } from '../haptics';
 import { useAppState } from '../state/AppStateProvider';
 import type { Settings, ThemeSetting, Vibration } from '../state/reducer';
 import { ColorName, COLORS, useTheme } from '../theme';
+import { UpdateDialog } from '../update/UpdateDialog';
+import { INSTALLED_VERSION, useUpdate } from '../update/UpdateProvider';
 
 const THEME_CHOICES: { value: ThemeSetting; name: string; icon: 'sun' | 'smartphone' | 'moon' }[] = [
   { value: 'light', name: 'Light', icon: 'sun' },
@@ -29,6 +31,8 @@ export default function SettingsScreen() {
   const { state, dispatch } = useAppState();
   const { settings } = state;
   const [confirming, setConfirming] = useState(false);
+  const { update } = useUpdate();
+  const [updating, setUpdating] = useState(false);
 
   const change = (changed: Partial<Settings>) => dispatch({ type: 'changeSettings', settings: changed });
 
@@ -107,6 +111,20 @@ export default function SettingsScreen() {
             {...WEB_SWITCH}
           />
         </View>
+        <View style={[styles.row, { borderBottomColor: theme.line }]}>
+          <View style={styles.text}>
+            <Text style={[styles.title, { color: theme.ink }]}>New version messages</Text>
+            <Text style={[styles.detail, { color: theme.muted }]}>Tell you on the home screen when an update is out.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="New version messages"
+            value={settings.updateMessages}
+            onValueChange={(updateMessages) => change({ updateMessages })}
+            trackColor={{ true: theme.accent, false: theme.line }}
+            thumbColor="#FFFFFF"
+            {...WEB_SWITCH}
+          />
+        </View>
         <View style={styles.slider}>
           <View style={styles.sliderTitle}>
             <Text style={[styles.title, { color: theme.ink }]}>Vibration</Text>
@@ -135,6 +153,15 @@ export default function SettingsScreen() {
         </View>
       </View>
       <Button kind="plain" label="Reset statistics" onPress={() => setConfirming(true)} />
+      <View style={styles.version}>
+        <Text style={[styles.detail, { color: theme.muted }]}>{`Version ${INSTALLED_VERSION}`}</Text>
+        {update && Platform.OS === 'android' ? (
+          <Button kind="plain" label={`Update to ${update.version}`} onPress={() => setUpdating(true)} />
+        ) : update ? (
+          <Text style={[styles.detail, { color: theme.muted }]}>{`Version ${update.version} is available`}</Text>
+        ) : null}
+      </View>
+      {update ? <UpdateDialog update={update} visible={updating} onLater={() => setUpdating(false)} /> : null}
 
       <Dialog
         visible={confirming}
@@ -184,5 +211,6 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, lineHeight: 20 },
   slider: { paddingVertical: 16 },
   sliderTitle: { flexDirection: 'row', justifyContent: 'space-between' },
+  version: { alignItems: 'center' },
   track: { height: 40, marginTop: 4 },
 });

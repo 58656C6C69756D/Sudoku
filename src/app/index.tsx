@@ -16,6 +16,7 @@ import { addDays, streakDays } from '../game/daily';
 import { useAppState } from '../state/AppStateProvider';
 import { classicGames, isInProgress, resultsToShow } from '../state/reducer';
 import { useTheme } from '../theme';
+import { UpdateNotice } from '../update/UpdateNotice';
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -31,6 +32,7 @@ export default function HomeScreen() {
           <IconButton icon="sliders" label="Settings" onPress={() => router.push('/settings')} />
         </View>
 
+        <UpdateNotice />
         <DailyCard />
         <PlayCard />
 
